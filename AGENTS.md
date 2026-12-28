@@ -1,6 +1,6 @@
 ## Project workflow
 
-For requested BusinessSphere changes in this workspace, sync with `swetark-group/swetark-businesssphere`, test the changes, and push the reviewed project files to GitHub. Verify the remote commit and report any sync failure. Preserve unrelated changes. Never commit local credentials, client records or generated screenshots. Publishing the live website is separate from updating the repository.
+For requested BusinessSphere changes in this workspace, sync with `swetark-automation/Swetark-Business-Sphere`, test the changes, and push the reviewed project files to GitHub. Verify the remote commit and report any sync failure. Preserve unrelated changes. Never commit local credentials, client records or generated screenshots. Publishing the live website is separate from updating the repository.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
