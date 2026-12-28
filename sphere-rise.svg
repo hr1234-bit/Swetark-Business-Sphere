@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="#101010">
+  <title>Swetark BusinessSphere</title>
+  <style>@media (prefers-color-scheme: dark) { svg { fill: #fff; } }</style>
+  <path d="M4.1 47A46 46 0 0 1 66 6.9C48 15 40 40 4.1 47Z"/>
+  <path d="M4.2 54C36 49 49 30 61 20C61 30 69 38 79 38C84 38 89 36 92.5 32.5A46 46 0 0 1 95.8 46C63 50 48 76 24 88A46 46 0 0 1 4.2 54Z"/>
+  <path d="M95.9 53A46 46 0 0 1 32 92.3C55 80 67 59 95.9 53Z"/>
+  <circle cx="79" cy="20" r="11"/>
+</svg>

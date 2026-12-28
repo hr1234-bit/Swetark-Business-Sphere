@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,505,a=>{a.q("/Swetark-Business-Sphere/_next/static/media/swetang-pandya-portrait.1lcl73b78qjao.png")},97766,a=>{a.q("/Swetark-Business-Sphere/_next/static/media/swetark-team.31_odzept9guu.png")}]);
