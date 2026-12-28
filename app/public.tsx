@@ -71,7 +71,7 @@ export default function Public({
     page,
     list,
     id: briefId,
-    access: { session, signOut, recovery },
+    access: { mode, session, signOut, recovery },
   } = useStore();
   const destination = session?.registration?.returnId || briefId;
   const brief = briefFor(destination);
@@ -198,7 +198,8 @@ export default function Public({
                 finalised.
               </p>
               <Plans />
-              {publicOnly ? (
+              {publicOnly ||
+              (!session && mode !== "local" && mode !== "verified") ? (
                 <Link primary to="Contact Us">
                   Ask about membership
                 </Link>

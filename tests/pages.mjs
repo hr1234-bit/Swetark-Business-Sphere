@@ -5,8 +5,13 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright-core";
 
+import { workspaceLinks } from "../scripts/workspace-links.mjs";
+const preview = process.argv[2];
+const { origin, signup } = workspaceLinks(preview);
 const prefix = "/Swetark-Business-Sphere/";
-const root = (await readFile(".pages-build/latest.txt", "utf8")).trim();
+const root = (
+  await readFile(".pages-build/" + (preview || "latest") + ".txt", "utf8")
+).trim();
 const types = {
   ".js": "text/javascript",
   ".html": "text/html",
@@ -105,6 +110,18 @@ try {
     await p.screenshot({ path: ".pages-build/home-" + width + ".png" });
     if (width < 500)
       await p.getByRole("button", { name: "Open navigation" }).click();
+    const login = p.getByRole("link", { name: "Sign in", exact: true });
+    const create = p.getByRole("link", {
+      name: "Create Client ID",
+      exact: true,
+    });
+    assert.equal(await login.count(), origin ? 1 : 0);
+    assert.equal(await create.count(), signup ? 1 : 0);
+    if (origin) {
+      assert.equal(await login.getAttribute("href"), origin + "/#Login");
+      if (signup)
+        assert.equal(await create.getAttribute("href"), origin + "/#Register");
+    }
     await p
       .getByRole("link", { name: "About Us", exact: true })
       .first()

@@ -105,7 +105,7 @@ function mutateAllowed(req: NextRequest) {
     req.headers.get("content-type") === "application/json" &&
     !!origin &&
     (origin === "https://" + req.headers.get("host") ||
-      origin === "http://" + req.headers.get("host"))
+      (!process.env.RENDER && origin === "http://" + req.headers.get("host")))
   );
 }
 function token(req: NextRequest) {
@@ -115,6 +115,7 @@ function setToken(req: NextRequest, response: NextResponse, value: string) {
   response.cookies.set(cookie, value, {
     httpOnly: true,
     secure:
+      Boolean(process.env.RENDER) ||
       req.nextUrl.protocol === "https:" ||
       req.headers.get("x-forwarded-proto") === "https",
     sameSite: "lax",

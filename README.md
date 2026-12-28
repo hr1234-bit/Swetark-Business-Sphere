@@ -16,6 +16,16 @@ The repository includes a Next.js server and Supabase migrations. Keep the local
 4. Run `npm run test:db` for isolated SQL checks and `npm run test:verified` after building for registration with a simulated OTP provider. With the server configuration saved privately in `.env.hosted.local`, `npm run test:hosted` checks the closed signup gate and login sessions across separate Next.js processes. This test creates temporary session and rate-limit records. It does not send email.
 5. Check the deployed URL and try an external signup, registration, repeat login, sign-out and admin access before inviting users.
 
+### Deploy the account server
+
+[Open the Render setup for this repository](https://render.com/deploy?repo=https://github.com/swetark-automation/Swetark-Business-Sphere). The blueprint uses a free Node service in Frankfurt for testing. It can sleep when idle. Automatic deploys are disabled so a source update alone cannot publish the account server.
+
+1. For first-time setup only, run `node scripts/prepare-hosted.mjs` with the private Supabase settings already in `.env.hosted.local`. This creates two independent starter passwords in the ignored `.local-tools/hosted-access.txt` and appends their IDs and salted hashes to the private settings. Transfer the passwords to a password manager and remove the plaintext file. Existing accounts are never overwritten.
+2. Enter the requested private settings from `.env.hosted.local` in Render. Keep all passwords, hashes and private keys out of GitHub. The startup check must reach the database gateway before the server opens its port.
+3. Verify the deployment belongs to the correct workspace. Test `/#Login`, `/#Login/admin` and logout on its HTTPS origin. Set only that origin (without a trailing slash) in `scripts/pages-workspace.json`. Keep `signup` false until email verification has passed on the account server. The public export contains links only.
+4. To check the header without deploying, run `node scripts/build-pages.mjs --preview-login` then `node tests/pages.mjs --preview-login`. Repeat with `--preview-signup`. These exports use a reserved test address and are isolated from publishing.
+5. After testing, sync main and publish the approved public changes with `npm run publish:pages`. Check both mobile and desktop on the live site before sharing.
+
 ### Hosted storage model
 
 The application stores a revisioned JSON snapshot in `sphere_workspace`, hashed session IDs in `sphere_sessions`, and throttling counters in `sphere_limits`. Only the backend can use the storage RPC. The API enforces workspace boundaries. Each update checks the previous revision so concurrent saves cannot silently overwrite each other. The initial 20 relational tables are available for future migration. They are not populated by the snapshot adapter. This design is suitable for a small pilot. Concurrent work across different organisations can lead to a refresh prompt. Move high-volume workloads to per-organisation transactions before scaling.

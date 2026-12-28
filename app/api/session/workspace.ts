@@ -91,9 +91,11 @@ export function organisation(state: State, s: Identity) {
   if (s.account === "Admin") return "";
   const user = state.users[s.loginId];
   if (user?.org) return user.org;
+  const registered = state.db.clientOrgs?.[s.loginId];
+  if (registered) return registered;
   if (process.env.SPHERE_CLIENT_ID?.trim().toUpperCase() === s.loginId)
     return state.db.org;
-  return state.db.clientOrgs?.[s.loginId] || "";
+  return "";
 }
 export function isTeamMember(state: State, s: Identity) {
   const user = state.users[s.loginId];

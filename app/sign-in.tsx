@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { useStore, Link } from "./ui";
 import { briefFor } from "./briefs";
@@ -10,7 +10,7 @@ import s from "./sign-in.module.css";
 
 export default function SignIn() {
   const {
-    access: { session, authenticate, signOut },
+    access: { mode, session, authenticate, signOut },
     requested,
     list,
     id,
@@ -34,23 +34,7 @@ export default function SignIn() {
     requested === "Login" || registration ? briefFor(id) : undefined;
   const [creating, setCreating] = useState(registration);
   const [email, setEmail] = useState("");
-  const [mode, setMode] = useState<
-    "local" | "verified" | "closed" | "loading" | "unavailable"
-  >("loading");
   const [sentTo, setSentTo] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/session?signup", {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then((r) => r.json())
-      .then(({ mode }) => setMode(mode))
-      .catch(() => {
-        if (!controller.signal.aborted) setMode("unavailable");
-      });
-    return () => controller.abort();
-  }, []);
   const sendCode = creating && mode === "verified" && email !== sentTo;
   const [visible, show] = useState(false);
   const [confirmationVisible, showConfirmation] = useState(false);
@@ -436,25 +420,27 @@ export default function SignIn() {
               Forgot password?
             </a>
           )}
-          {!admin && !recovery && (
-            <div className={s.switchMode}>
-              {creating ? "Already have an ID?" : "New to BusinessSphere?"}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setError("");
-                  show(false);
-                  showConfirmation(false);
-                  setCreating(!creating);
-                  setEmail("");
-                  revealForm();
-                }}
-              >
-                {creating ? "Sign in" : "Create " + account + " ID"}
-              </button>
-            </div>
-          )}
+          {!admin &&
+            !recovery &&
+            (creating || mode === "local" || mode === "verified") && (
+              <div className={s.switchMode}>
+                {creating ? "Already have an ID?" : "New to BusinessSphere?"}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setError("");
+                    show(false);
+                    showConfirmation(false);
+                    setCreating(!creating);
+                    setEmail("");
+                    revealForm();
+                  }}
+                >
+                  {creating ? "Sign in" : "Create " + account + " ID"}
+                </button>
+              </div>
+            )}
           <div className={s.routes}>
             {admin || recovery ? (
               <a className={s.accountLink} href="#Login">

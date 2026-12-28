@@ -23,7 +23,12 @@ async function start() {
     {
       windowsHide: true,
       stdio: "inherit",
-      env: { ...process.env, ...config, SPHERE_SIGNUP: "closed" },
+      env: {
+        ...process.env,
+        ...config,
+        RENDER: "true",
+        SPHERE_SIGNUP: "closed",
+      },
     },
   );
   for (let i = 0; i < 50; i++) {
@@ -45,16 +50,27 @@ async function stop() {
     await exit;
   }
 }
-async function call(method, body, cookie = "", suffix = "") {
+async function call(
+  method,
+  body,
+  cookie = "",
+  suffix = "",
+  origin = base.replace("http:", "https:"),
+) {
   return fetch(base + "/api/session" + suffix, {
     method,
-    headers: { origin: base, "Content-Type": "application/json", cookie },
+    headers: { origin, "Content-Type": "application/json", cookie },
     body: body ? JSON.stringify(body) : undefined,
   });
 }
 const sessions = [];
 try {
   await start();
+  assert.equal((await call("POST", {}, "", "", base)).status, 403);
+  assert.equal(
+    (await (await call("GET", null, "", "?signup")).json()).mode,
+    "closed",
+  );
   const catalog = await (await call("GET", null, "", "?catalogue")).json();
   assert(catalog.rows.some((row) => row.kind === "Plan"));
   assert(!catalog.rows.some((row) => row.kind === "Organisation"));
@@ -75,7 +91,10 @@ try {
       expectedAccount: account,
     });
     assert.equal(res.status, 200);
-    const cookie = res.headers.get("set-cookie").split(";")[0];
+    const header = res.headers.get("set-cookie");
+    for (const flag of ["HttpOnly", "Secure", "SameSite=lax"])
+      assert(header.toLowerCase().includes(flag.toLowerCase()));
+    const cookie = header.split(";")[0];
     sessions.push(cookie);
     assert.equal((await res.json()).account, account);
   }

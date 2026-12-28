@@ -42,6 +42,26 @@ export function useSession() {
   const [session, setSession] = useState<Grant | null | undefined>(
     publicOnly ? null : undefined,
   );
+  const [mode, setMode] = useState<
+    "local" | "verified" | "closed" | "loading" | "unavailable"
+  >("loading");
+  useEffect(() => {
+    if (publicOnly) return;
+    const controller = new AbortController();
+    fetch(endpoint + "?signup", {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then(({ mode }) => setMode(mode))
+      .catch(() => {
+        if (!controller.signal.aborted) setMode("unavailable");
+      });
+    return () => controller.abort();
+  }, []);
   const [recovery, setRecovery] = useState("");
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
@@ -206,6 +226,7 @@ export function useSession() {
     }
   }
   return {
+    mode,
     session,
     authenticate,
     refresh,

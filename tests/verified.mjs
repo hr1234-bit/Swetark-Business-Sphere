@@ -3,6 +3,8 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { registerOrganisation } from "./registration.mjs";
+import { generateAccounts } from "../scripts/accounts.mjs";
+const fixed = generateAccounts();
 const base = "http://127.0.0.1:3150";
 const server = spawn(
   process.execPath,
@@ -21,6 +23,7 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      ...fixed.config,
       SPHERE_BACKEND: "supabase",
       SPHERE_SIGNUP: "verified",
       SUPABASE_URL: "https://fixture.supabase.co",
@@ -64,26 +67,30 @@ try {
   const id = await p.locator(".clientIdentity h3").innerText();
   assert.match(id, /^SBS-\d{8}$/);
   assert.equal(await field("Email").inputValue(), email);
-  for (const [name, value] of Object.entries({
-    name: "Fixture Firm",
-    Type: "MSME",
-    Industry: "Printing",
-    Activity: "Printing",
-    Country: "India",
-    State: "Gujarat",
-    City: "Surat",
-    Size: "11–50",
-    Contact: "Example",
-    Designation: "Director",
-    Mobile: "0000000000",
-  })) {
-    const input = field(name);
-    if (await input.evaluate((el) => el.tagName === "SELECT"))
-      await input.selectOption({ label: value });
-    else await input.fill(value);
+  async function setup(p, company) {
+    const field = (name) => p.locator('[name="' + name + '"]');
+    for (const [name, value] of Object.entries({
+      name: company,
+      Type: "MSME",
+      Industry: "Printing",
+      Activity: "Printing",
+      Country: "India",
+      State: "Gujarat",
+      City: "Surat",
+      Size: "11–50",
+      Contact: "Example",
+      Designation: "Director",
+      Mobile: "0000000000",
+    })) {
+      const input = field(name);
+      if (await input.evaluate((el) => el.tagName === "SELECT"))
+        await input.selectOption({ label: value });
+      else await input.fill(value);
+    }
+    await p.getByRole("checkbox", { name: /I accept the terms/ }).check();
+    await registerOrganisation(p);
   }
-  await p.getByRole("checkbox", { name: /I accept the terms/ }).check();
-  await registerOrganisation(p);
+  await setup(p, "Fixture Firm");
   const second = await browser.newPage();
   await second.goto(base + "/#Login");
   await second.locator("#workspace-id").fill(id);
@@ -95,6 +102,27 @@ try {
     grant.db.rows.some(
       (r) => r.kind === "Organisation" && r.name === "Fixture Firm",
     ),
+  );
+  const owner = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  owner.setDefaultTimeout(9000);
+  await owner.goto(base + "/#Login");
+  await owner.locator("#workspace-id").fill(fixed.ids.Client);
+  await owner.locator("#workspace-password").fill(fixed.passwords.Client);
+  await owner.getByRole("button", { name: "Sign in", exact: true }).click();
+  await owner.locator('[name="Email"]').fill("owner@example.test");
+  await setup(owner, "Owner Firm");
+  await owner.reload();
+  await owner.locator(".workspace").waitFor();
+  const result = await (await owner.request.get(base + "/api/session")).json();
+  assert(result.db.org && result.db.org !== grant.db.org);
+  assert.deepEqual(
+    result.db.rows.filter((r) => r.kind === "Organisation").map((r) => r.name),
+    ["Owner Firm"],
+  );
+  console.log(
+    "Initial client completed registration and retained only their organisation on reload",
   );
   console.log(
     "Simulated OTP rejected invalid code, confirmed signup, registration and second-browser sign-in",

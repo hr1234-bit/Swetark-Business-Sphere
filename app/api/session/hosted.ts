@@ -40,7 +40,8 @@ export async function gateway<T>(op: string, args: object = {}): Promise<T> {
 export function requireBackend() {
   if (
     !hosted &&
-    (process.env.NETLIFY ||
+    (process.env.RENDER ||
+      process.env.NETLIFY ||
       process.env.VERCEL ||
       process.env.AWS_LAMBDA_FUNCTION_NAME)
   )

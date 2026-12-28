@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useStore } from "./ui";
 import { Wordmark } from "./wordmark";
-import { publicOnly } from "./site-mode";
+import { publicOnly, accountOrigin, publicSignup } from "./site-mode";
 import s from "./home.module.css";
 
 export const companyPages = ["About Us", "Vision", "CEO Message", "Contact Us"];
@@ -59,25 +59,29 @@ export function Header({
   const toggle = useRef<HTMLButtonElement>(null);
   const {
     requested,
-    access: { session },
+    access: { session, mode },
   } = useStore();
   const registering = session && session.account !== "Admin" && !session.db.org;
   const showWorkspace =
-    !publicOnly && current !== "Login" && current !== "Register";
-  const workspace = registering
-    ? "#Register"
-    : briefId
-      ? "#Login/" + briefId
-      : session
-        ? "#Dashboard"
-        : "#Login";
+    (!publicOnly || !!accountOrigin) &&
+    current !== "Login" &&
+    current !== "Register";
+  const workspace = publicOnly
+    ? accountOrigin + "/#Login"
+    : registering
+      ? "#Register"
+      : briefId
+        ? "#Login/" + briefId
+        : session
+          ? "#Dashboard"
+          : "#Login";
   const workspaceLabel = registering
     ? "Resume setup"
     : session
       ? "Dashboard"
       : "Sign in";
   const showStart =
-    !publicOnly &&
+    (publicOnly ? publicSignup : mode === "verified" || mode === "local") &&
     !session &&
     current !== "Login" &&
     current !== "Register" &&
@@ -136,7 +140,7 @@ export function Header({
               {label}
             </a>
           ))}
-          {showWorkspace && (
+          {showWorkspace && (!publicOnly || showStart) && (
             <a className={s.mobileOnly} href={workspace} onClick={close}>
               {workspaceLabel}
             </a>
@@ -191,7 +195,7 @@ export function Header({
           </div>
         </nav>
         <div className={s.actions}>
-          {publicOnly && (
+          {publicOnly && !accountOrigin && (
             <a
               className={s.black}
               href={
@@ -208,12 +212,20 @@ export function Header({
             </a>
           )}
           {showWorkspace && (
-            <a href={workspace} className={s.desktop}>
+            <a
+              href={workspace}
+              className={publicOnly && !showStart ? s.black : s.desktop}
+              onClick={close}
+            >
               {workspaceLabel}
             </a>
           )}
           {showStart && (
-            <a className={s.black} href="#Register">
+            <a
+              className={s.black}
+              href={publicOnly ? accountOrigin + "/#Register" : "#Register"}
+              onClick={close}
+            >
               Create Client ID <ArrowUpRight size={17} />
             </a>
           )}

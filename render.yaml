@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: swetark-businesssphere-accounts
+    runtime: node
+    region: frankfurt
+    plan: free
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node scripts/check-hosted.mjs && npm start -- --hostname 0.0.0.0
+    healthCheckPath: /api/session
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SPHERE_BACKEND
+        value: supabase
+      - key: SPHERE_SIGNUP
+        value: closed
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SPHERE_GATEWAY_SECRET
+        sync: false
+      - key: SPHERE_ADMIN_ID
+        sync: false
+      - key: SPHERE_ADMIN_HASH
+        sync: false
+      - key: SPHERE_CLIENT_ID
+        sync: false
+      - key: SPHERE_CLIENT_HASH
+        sync: false
