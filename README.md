@@ -18,10 +18,14 @@ The repository includes a Next.js server and Supabase migrations. Keep the local
 
 ### Email from hr@swetark.com
 
-After checking the HTTPS account origin and saving it in `scripts/pages-workspace.json`, sign in with the Supabase CLI for the BusinessSphere project. Save `SPHERE_SMTP_USER=hr@swetark.com` and `SPHERE_SMTP_APP_PASSWORD` in the ignored `.env.mail.local` file on the administrator's machine. Use a dedicated Google app password with two-step verification enabled. Keep mail credentials off the web server and out of GitHub.
+Sign in with the Supabase CLI for the BusinessSphere project. Save `SPHERE_SMTP_USER=hr@swetark.com` and `SPHERE_SMTP_APP_PASSWORD` in the ignored `.env.mail.local` file on the administrator's machine. Use a dedicated Google app password with two-step verification enabled. Keep mail credentials off the web server and out of GitHub.
+
+To set up the HR sender before deploying the account server, run `node scripts/setup-mail.mjs validate --sender-only`, then `node scripts/setup-mail.mjs diff --sender-only`. Review `scripts/supabase-smtp.toml` and run `node scripts/setup-mail.mjs push --sender-only`. This changes project-wide SMTP delivery only. It leaves verification templates, the site URL and signup settings untouched. The offline check uses dummy credentials and sends no email.
+
+For the complete verification flow, first check the HTTPS account origin and save it in `scripts/pages-workspace.json`.
 
 - Run `node scripts/setup-mail.mjs validate` for an offline configuration check with dummy credentials.
-- Run `node scripts/setup-mail.mjs diff` to compare the email settings against the project. Review the proposed settings in `scripts/supabase-mail.toml`. The command hides remote values.
+- Run `node scripts/setup-mail.mjs diff` to compare the email settings against the project. Review the proposed settings in `scripts/supabase-mail.toml` and `scripts/supabase-smtp.toml`. The command hides remote values.
 - Run `node scripts/setup-mail.mjs push` to apply the sender, account origin, email confirmations and both link templates. This updates project-wide Supabase Auth settings. It does not send email.
 - Test with an authorised inbox before enabling public signup. Verify that the message comes from hr@swetark.com and the link opens the account server. Keep the password in a password manager and remove it from the local file when finished.
 

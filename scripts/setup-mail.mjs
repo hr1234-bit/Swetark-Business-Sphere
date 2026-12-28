@@ -1,6 +1,12 @@
 // Local administrator utility only. No password is written to the CLI workdir.
 // Always target the dedicated Swetark Business Sphere Supabase project.
-import { existsSync, mkdirSync, readFileSync, copyFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  copyFileSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { spawnSync } from "node:child_process";
@@ -10,9 +16,14 @@ const command = process.argv[2] || "validate";
 if (!["validate", "diff", "push"].includes(command))
   throw Error("Use validate, diff or push");
 const preview = command === "validate";
+const senderOnly = process.argv[3] === "--sender-only";
+if ((process.argv[3] && !senderOnly) || process.argv.length > 4)
+  throw Error("Only --sender-only is supported.");
 const project = "lkjdjsqmbgikfpbeolmt";
-const { origin } = workspaceLinks(preview ? "--preview-login" : undefined);
-if (!origin || new URL(origin).hostname.endsWith(".github.io"))
+const origin = senderOnly
+  ? ""
+  : workspaceLinks(preview ? "--preview-login" : undefined).origin;
+if (!senderOnly && (!origin || new URL(origin).hostname.endsWith(".github.io")))
   throw Error(
     "Connect and verify the HTTPS account server in scripts/pages-workspace.json first.",
   );
@@ -22,6 +33,7 @@ const settings = preview
   ? { SPHERE_SMTP_APP_PASSWORD: "validationonlyxx", SPHERE_SMTP_USER: sender }
   : parseEnv(readFileSync(".env.mail.local", "utf8"));
 if (
+  !senderOnly &&
   !preview &&
   !(await fetch(origin + "/api/session?signup", {
     redirect: "error",
@@ -42,16 +54,22 @@ if (
   throw Error(
     "Set the HR mailbox and its Google app password in .env.mail.local.",
   );
-const dir = resolve(".local-tools/mail-setup");
-mkdirSync(resolve(dir, "supabase/templates"), { recursive: true });
-copyFileSync(
-  "scripts/supabase-mail.toml",
-  resolve(dir, "supabase/config.toml"),
+// The sender-only project contains no site URL, templates or login settings.
+const dir = resolve(
+  senderOnly ? ".local-tools/smtp-setup" : ".local-tools/mail-setup",
 );
-copyFileSync(
-  "supabase/templates/verify-email.html",
-  resolve(dir, "supabase/templates/verify-email.html"),
-);
+mkdirSync(resolve(dir, "supabase"), { recursive: true });
+const smtp = readFileSync("scripts/supabase-smtp.toml", "utf8");
+let toml = smtp;
+if (!senderOnly) {
+  toml = readFileSync("scripts/supabase-mail.toml", "utf8") + "\n" + smtp;
+  mkdirSync(resolve(dir, "supabase/templates"), { recursive: true });
+  copyFileSync(
+    "supabase/templates/verify-email.html",
+    resolve(dir, "supabase/templates/verify-email.html"),
+  );
+}
+writeFileSync(resolve(dir, "supabase/config.toml"), toml);
 
 const localCli = resolve(
   ".local-tools/supacli/node_modules/supabase/dist/supabase.js",
@@ -74,7 +92,7 @@ const result = spawnSync(useLocal ? process.execPath : "supabase", args, {
     SUPABASE_TELEMETRY_DISABLED: "1",
     SPHERE_SMTP_USER: sender,
     SPHERE_SMTP_APP_PASSWORD: appPassword,
-    SPHERE_ACCOUNT_ORIGIN: origin,
+    ...(senderOnly ? {} : { SPHERE_ACCOUNT_ORIGIN: origin }),
   },
 });
 if (result.error) throw Error("Unable to launch the Supabase CLI.");
@@ -101,6 +119,8 @@ else if (result.status !== 0) {
   );
 } else
   console.log(
-    "Supabase email configuration applied. Test delivery before enabling public registration.",
+    senderOnly
+      ? "SMTP settings applied. Login settings unchanged."
+      : "Supabase email configuration applied. Test delivery before enabling public registration.",
   );
 process.exitCode = result.status ?? 1;

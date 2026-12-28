@@ -1,0 +1,8 @@
+[auth.email.smtp]
+enabled = true
+host = "smtp.gmail.com"
+port = 587
+user = "env(SPHERE_SMTP_USER)"
+pass = "env(SPHERE_SMTP_APP_PASSWORD)"
+admin_email = "hr@swetark.com"
+sender_name = "Swetark BusinessSphere"
