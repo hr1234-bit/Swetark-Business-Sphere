@@ -196,7 +196,7 @@ const questions = [
   ],
   [
     "What happens when I use a brief?",
-    "Sign in with your Client ID. The brief opens as an editable requirement. You can save a draft before submitting it for internal review. Records stay on this local server and no hiring messages are sent.",
+    "Sign in with your Client ID. The brief opens as an editable requirement. You can save a draft before submitting it for internal review. Submitting a brief does not send hiring messages.",
   ],
 ];
 export function usePlanning() {

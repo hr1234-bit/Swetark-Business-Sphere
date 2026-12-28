@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { useStore, Link } from "./ui";
 import { briefFor } from "./briefs";
@@ -34,6 +34,24 @@ export default function SignIn() {
     requested === "Login" || registration ? briefFor(id) : undefined;
   const [creating, setCreating] = useState(registration);
   const [email, setEmail] = useState("");
+  const [mode, setMode] = useState<
+    "local" | "verified" | "closed" | "loading" | "unavailable"
+  >("loading");
+  const [sentTo, setSentTo] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/session?signup", {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then(({ mode }) => setMode(mode))
+      .catch(() => {
+        if (!controller.signal.aborted) setMode("unavailable");
+      });
+    return () => controller.abort();
+  }, []);
+  const sendCode = creating && mode === "verified" && email !== sentTo;
   const [visible, show] = useState(false);
   const [confirmationVisible, showConfirmation] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,6 +118,30 @@ export default function SignIn() {
             <button onClick={signOut}>Sign out</button>
           </div>
         </>
+      ) : creating &&
+        (mode === "closed" || mode === "unavailable" || mode === "loading") ? (
+        <>
+          <p role="status">
+            {mode === "loading"
+              ? "Checking registration availability..."
+              : mode === "closed"
+                ? "New registrations are currently closed. Existing clients can still sign in."
+                : "We couldn't check registration availability. Please reload the page."}
+          </p>
+          {registration ? (
+            <Link primary to="Login">
+              Sign in
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setCreating(false)}
+            >
+              Sign in
+            </button>
+          )}
+        </>
       ) : done ? (
         <>
           <p aria-live="polite">
@@ -116,7 +158,11 @@ export default function SignIn() {
             {recovery
               ? "Enter your ID and the one-time code saved during registration or in Settings. If you lost the code, contact your administrator. Choose a new password without your ID."
               : creating
-                ? "Use a personal or work email. Save your ID and recovery code on the next screen."
+                ? mode === "verified"
+                  ? sendCode
+                    ? "We will email you a code to confirm this address."
+                    : "Enter the code sent to your email and choose a password."
+                  : "Use a personal or work email. Save your ID and recovery code on the next screen."
                 : admin
                   ? "Enter your Admin ID and password to open the admin dashboard."
                   : brief
@@ -132,6 +178,28 @@ export default function SignIn() {
               const form = new FormData(e.currentTarget);
               const loginId = String(form.get("loginId") || "").trim(),
                 password = String(form.get("password") || "");
+              if (sendCode) {
+                setBusy(true);
+                try {
+                  const r = await fetch("/api/session", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "sendVerification", email }),
+                  });
+                  if (r.ok) setSentTo(email);
+                  else
+                    setError(
+                      r.status === 429
+                        ? "Please wait before requesting another code."
+                        : "Email verification is unavailable. Please try again later.",
+                    );
+                } catch {
+                  setError("Unable to reach the server. Try again.");
+                } finally {
+                  setBusy(false);
+                }
+                return;
+              }
               if (creating || recovery) {
                 if (password.trim().length < 10) {
                   setError("Use at least 10 characters for your password.");
@@ -161,6 +229,10 @@ export default function SignIn() {
                   creating
                     ? {
                         action: "createClient",
+                        proof:
+                          mode === "verified"
+                            ? String(form.get("proof"))
+                            : undefined,
                         email,
                         password,
                       }
@@ -245,42 +317,71 @@ export default function SignIn() {
                 />
               </label>
             )}
-            <div>
-              <label htmlFor="workspace-password">
-                {creating
-                  ? "Create password"
-                  : recovery
-                    ? "New password"
-                    : "Password"}
-              </label>
-              <div className={s.password}>
-                <input
-                  id="workspace-password"
-                  aria-describedby={error ? "sign-in-error" : undefined}
-                  enterKeyHint={creating || recovery ? "next" : "go"}
-                  name="password"
-                  required
-                  maxLength={256}
-                  disabled={busy}
-                  type={visible ? "text" : "password"}
-                  autoComplete={
-                    creating || recovery ? "new-password" : "current-password"
-                  }
-                  placeholder={
-                    creating || recovery ? "At least 10 characters" : undefined
-                  }
-                  aria-invalid={!!error}
-                />
+            {creating && mode === "verified" && !sendCode && (
+              <>
+                <label>
+                  Verification code
+                  <input
+                    name="proof"
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    pattern="[0-9]{6,10}"
+                    required
+                    maxLength={10}
+                  />
+                </label>
                 <button
                   type="button"
-                  aria-label={visible ? "Hide password" : "Show password"}
-                  onClick={() => show(!visible)}
+                  disabled={busy}
+                  onClick={() => {
+                    setSentTo("");
+                    setError("");
+                  }}
                 >
-                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  Request a new code
                 </button>
+              </>
+            )}
+            {!sendCode && (
+              <div>
+                <label htmlFor="workspace-password">
+                  {creating
+                    ? "Create password"
+                    : recovery
+                      ? "New password"
+                      : "Password"}
+                </label>
+                <div className={s.password}>
+                  <input
+                    id="workspace-password"
+                    aria-describedby={error ? "sign-in-error" : undefined}
+                    enterKeyHint={creating || recovery ? "next" : "go"}
+                    name="password"
+                    required
+                    maxLength={256}
+                    disabled={busy}
+                    type={visible ? "text" : "password"}
+                    autoComplete={
+                      creating || recovery ? "new-password" : "current-password"
+                    }
+                    placeholder={
+                      creating || recovery
+                        ? "At least 10 characters"
+                        : undefined
+                    }
+                    aria-invalid={!!error}
+                  />
+                  <button
+                    type="button"
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    onClick={() => show(!visible)}
+                  >
+                    {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
-            </div>
-            {(creating || recovery) && (
+            )}
+            {!sendCode && (creating || recovery) && (
               <div>
                 <label htmlFor="confirm-password">Confirm password</label>
                 <div className={s.password}>
@@ -323,7 +424,9 @@ export default function SignIn() {
                 : recovery
                   ? "Reset password"
                   : creating
-                    ? "Create " + account + " ID"
+                    ? sendCode
+                      ? "Send verification code"
+                      : "Create " + account + " ID"
                     : "Sign in"}
               <ArrowRight size={17} />
             </button>
@@ -366,8 +469,7 @@ export default function SignIn() {
             )}
           </div>
           <small className={s.note}>
-            Local workspace · Use test details only. No live placements or
-            external services.
+            Keep your password and recovery code private.
           </small>
         </>
       )}

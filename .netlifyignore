@@ -1,0 +1,5 @@
+.env*
+.local-tools/
+.sphere-clients/
+tests/
+supabase/

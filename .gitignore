@@ -9,4 +9,7 @@ tests/*.png
 out/
 .pages-build/
 *.log
+.netlify/
+.vercel/
+supabase/.temp/
 

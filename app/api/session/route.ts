@@ -1,3 +1,4 @@
+import { hosted, gateway, digest, config, requireBackend } from "./hosted";
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { seed } from "../../model";
@@ -67,7 +68,9 @@ const ttl = 8 * 60 * 60;
 const sessions = new Map<string, Session>();
 const attempts = new Map<string, number[]>();
 
-function limited(key: string, limit: number) {
+async function limited(key: string, limit: number) {
+  if (hosted)
+    return gateway<boolean>("limit", { bucket: digest(key), max: limit });
   const now = Date.now();
   for (const [id, times] of attempts) {
     if (times[times.length - 1] <= now - 60000) attempts.delete(id);
@@ -121,7 +124,27 @@ function setToken(req: NextRequest, response: NextResponse, value: string) {
   return response;
 }
 
-function current(req: NextRequest, state: State) {
+async function current(req: NextRequest, state: State) {
+  if (hosted) {
+    const raw = token(req);
+    if (!raw) return;
+    const entry = await gateway<{
+      login_id: string;
+      credential_tag: string;
+      expires_at: string;
+    } | null>("session", { digest: digest(raw) });
+    if (!entry) return;
+    const record = lookup(state, entry.login_id);
+    if (!record?.hash || digest(record.hash) !== entry.credential_tag) return;
+    const s = {
+      loginId: entry.login_id,
+      account: record.account,
+      superAdmin: record.superAdmin,
+      expires: Date.parse(entry.expires_at),
+    };
+    if (s.expires > Date.now() && valid(state, s)) return s;
+    return;
+  }
   const id = token(req),
     s = sessions.get(id);
   if (s && s.expires > Date.now() && valid(state, s)) return s;
@@ -152,6 +175,7 @@ function view(state: State, s?: Session) {
     nav,
     member,
     staff,
+    canReset: s.superAdmin && !hosted,
     db,
     readActivity: state.readActivity?.[s.loginId] ?? [],
     email: db.org ? undefined : (user?.email ?? user?.gmail),
@@ -159,12 +183,23 @@ function view(state: State, s?: Session) {
     rev: state.rev,
   };
 }
-export function GET(req: NextRequest) {
-  const state = load();
+export async function GET(req: NextRequest) {
+  requireBackend();
+  if (req.nextUrl.searchParams.has("signup"))
+    return reply({
+      mode: hosted
+        ? process.env.SPHERE_SIGNUP === "verified"
+          ? "verified"
+          : "closed"
+        : "local",
+    });
+  if (hosted && !token(req) && !req.nextUrl.searchParams.has("catalogue"))
+    return reply(null);
+  const state = await load();
   if (req.nextUrl.searchParams.has("catalogue")) return reply(scope(state));
-  return reply(view(state, current(req, state)));
+  return reply(view(state, await current(req, state)));
 }
-function openSession(
+async function openSession(
   req: NextRequest,
   state: State,
   user: Identity,
@@ -175,7 +210,17 @@ function openSession(
   sessions.delete(token(req));
   const id = randomBytes(32).toString("base64url");
   const session = { ...user, expires: now + ttl * 1000 };
-  sessions.set(id, session);
+  if (hosted) {
+    const hash = lookup(state, user.loginId)?.hash;
+    if (!hash) return reply(null, 401);
+    await gateway("open", {
+      previous: digest(token(req)),
+      digest: digest(id),
+      loginId: user.loginId,
+      tag: digest(hash),
+      expires: new Date(session.expires).toISOString(),
+    });
+  } else sessions.set(id, session);
   return setToken(req, reply({ ...view(state, session), recovery }), id);
 }
 function lookup(state: State, id: string) {
@@ -195,7 +240,7 @@ function lookup(state: State, id: string) {
       hash: user?.hash || record?.[1],
       superAdmin: id === process.env.SPHERE_SUPER_ID?.toUpperCase(),
     };
-  if (/^SBS-[0-9]{8}$/.test(id)) {
+  if (!hosted && /^SBS-[0-9]{8}$/.test(id)) {
     try {
       return {
         account: "Client" as const,
@@ -232,13 +277,33 @@ function issue(state: State) {
   } while (lookup(state, id));
   return id;
 }
-function revoke(id: string) {
+async function revoke(id: string) {
+  if (hosted) return gateway("revoke", { loginId: id });
   for (const [k, v] of sessions) if (v.loginId === id) sessions.delete(k);
 }
 export async function POST(req: NextRequest) {
+  requireBackend();
   if (!mutateAllowed(req)) return reply(null, 403);
   if (Number(req.headers.get("content-length")) > 4096) return reply(null, 413);
   const body = await req.json().catch(() => null);
+  if (body?.action === "sendVerification") {
+    if (!hosted || process.env.SPHERE_SIGNUP !== "verified")
+      return reply(null, 403);
+    const email = normalizeEmail(body.email);
+    if (!email) return reply(null, 422);
+    if (
+      (await limited("verify:" + email.toLowerCase(), 3)) ||
+      (await limited("verify", 30))
+    )
+      return reply(null, 429);
+    const { url, key } = config();
+    const result = await fetch(url + "/auth/v1/otp", {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, create_user: true }),
+    });
+    return reply(null, result.ok ? 200 : result.status === 429 ? 429 : 503);
+  }
   if (
     typeof body?.password !== "string" ||
     !body.password ||
@@ -257,15 +322,43 @@ export async function POST(req: NextRequest) {
     if (password.trim().length < 10) return reply(null, 400);
     const email = normalizeEmail(body.email);
     if (!email) return reply({ error: emailError }, 422);
-    if (limited("signup", 8)) return reply(null, 429);
+    if (hosted && process.env.SPHERE_SIGNUP !== "verified")
+      return reply(null, 403);
+    if (await limited(hosted ? "signup:" + email.toLowerCase() : "signup", 8))
+      return reply(null, 429);
+    if (hosted) {
+      if (typeof body.proof !== "string" || !/^\d{6,10}$/.test(body.proof))
+        return reply(null, 401);
+      const { url, key } = config();
+      const confirmation = await fetch(url + "/auth/v1/verify", {
+        method: "POST",
+        cache: "no-store",
+        headers: { apikey: key, "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "email", email, token: body.proof }),
+      });
+      if (!confirmation.ok) return reply(null, 401);
+      const { user: u } = await confirmation.json();
+      if (
+        !u?.email_confirmed_at ||
+        u.email?.toLowerCase() !== email.toLowerCase()
+      )
+        return reply(null, 401);
+    }
     const account = "Client";
     const code = randomBytes(18).toString("base64url");
     const hash = await hashed(password),
       recovery = await hashed(code);
-    const state = load(),
+    const state = await load(),
       loginId = issue(state);
+    if (
+      hosted &&
+      Object.values(state.users).some(
+        (u) => u.email?.toLowerCase() === email.toLowerCase(),
+      )
+    )
+      return reply(null, 409);
     state.users[loginId] = { account, hash, recovery, email };
-    persist(state);
+    await persist(state);
     return openSession(
       req,
       state,
@@ -280,10 +373,10 @@ export async function POST(req: NextRequest) {
   )
     return reply(null, 400);
   const loginId = body.loginId.trim().toUpperCase();
-  const before = load(),
+  const before = await load(),
     record = lookup(before, loginId);
   const key = record ? "login:" + loginId : "unknown";
-  if (limited(key, 8)) return reply(null, 429);
+  if (await limited(key, 8)) return reply(null, 429);
   if (body.action === "recover") {
     if (
       password.trim().length < 10 ||
@@ -295,18 +388,18 @@ export async function POST(req: NextRequest) {
     if (!(await matches(body.code.trim(), recovery)) || !record || !recovery)
       return reply(null, 401);
     const hash = await hashed(password);
-    const state = load(),
+    const state = await load(),
       u = state.users[loginId];
     if (u?.recovery !== recovery) return reply(null, 401);
     u.hash = hash;
     delete u.recovery;
-    persist(state);
-    revoke(loginId);
+    await persist(state);
+    await revoke(loginId);
     return reply({ account: record.account });
   }
   if (!(await matches(password, record?.hash)) || !record)
     return reply(null, 401);
-  const state = load();
+  const state = await load();
   const identity = {
     loginId,
     account: record.account,
@@ -325,9 +418,9 @@ export async function POST(req: NextRequest) {
     )
       return reply(null, 400);
     const hash = await hashed(next),
-      latest = load();
+      latest = await load();
     if (
-      current(req, latest)?.loginId !== loginId ||
+      (await current(req, latest))?.loginId !== loginId ||
       lookup(latest, loginId)?.hash !== record.hash
     )
       return reply(null, 401);
@@ -337,18 +430,18 @@ export async function POST(req: NextRequest) {
       account: record.account,
       recovery: undefined,
     };
-    persist(latest);
-    revoke(loginId);
+    await persist(latest);
+    await revoke(loginId);
     attempts.delete(key);
     return openSession(req, latest, identity);
   }
   if (body.action === "recoveryCode") {
     const code = randomBytes(18).toString("base64url"),
       recovery = await hashed(code);
-    const latest = load();
+    const latest = await load();
     if (
       !record.hash ||
-      current(req, latest)?.loginId !== loginId ||
+      (await current(req, latest))?.loginId !== loginId ||
       lookup(latest, loginId)?.hash !== record.hash
     )
       return reply(null, 401);
@@ -358,7 +451,7 @@ export async function POST(req: NextRequest) {
       account: record.account,
       recovery,
     };
-    persist(latest);
+    await persist(latest);
     attempts.delete(key);
     return reply({ code });
   }
@@ -372,14 +465,15 @@ export async function POST(req: NextRequest) {
   return openSession(req, state, identity);
 }
 export async function PUT(req: NextRequest) {
+  requireBackend();
   if (!mutateAllowed(req)) return reply(null, 403);
   if (Number(req.headers.get("content-length")) > 500000)
     return reply(null, 413);
   const body = await req.json().catch(() => null);
   if (!body) return reply(null, 400);
   try {
-    const state = load(),
-      s = current(req, state);
+    const state = await load(),
+      s = await current(req, state);
     if (
       !s &&
       !(
@@ -413,10 +507,10 @@ export async function PUT(req: NextRequest) {
       (state.readActivity ??= {})[s.loginId] = [...ids].filter((id) =>
         read.has(id),
       );
-      persist(state);
+      await persist(state);
     } else if (body.action === "registration") {
       if (!s) return reply(null, 401);
-      saveRegistration(
+      await saveRegistration(
         state,
         s,
         body.rev,
@@ -425,6 +519,11 @@ export async function PUT(req: NextRequest) {
       );
     } else if (body.action === "reset") {
       if (!s?.superAdmin || body.rev !== state.rev) return reply(null, 403);
+      if (hosted)
+        return reply(
+          { error: "Reset is disabled on the hosted workspace." },
+          403,
+        );
       const history = state.db.rows.filter((r) => r.kind === "Activity");
       state.db = seed();
       delete state.verifiedEmails;
@@ -436,13 +535,13 @@ export async function PUT(req: NextRequest) {
           .map((x) => ({ ...x, org: "" })),
       );
       log(state, s, "Workspace reset", "", "");
-      persist(state);
+      await persist(state);
     } else if (body.action === "provision") {
-      if (!s || isTeamMember(state, s) || limited("provision", 8))
+      if (!s || isTeamMember(state, s) || (await limited("provision", 8)))
         return reply(null, 403);
       const password = randomBytes(16).toString("base64url"),
         hash = await hashed(password);
-      const latest = load(),
+      const latest = await load(),
         org = organisation(latest, s);
       const company = latest.db.rows.find(
         (r) => r.kind === "Organisation" && r.id === org,
@@ -452,7 +551,7 @@ export async function PUT(req: NextRequest) {
       );
       const staff = s.superAdmin && body.member === "staff";
       if (
-        !current(req, latest) ||
+        !(await current(req, latest)) ||
         latest.rev !== body.rev ||
         (!staff &&
           (!member ||
@@ -480,7 +579,7 @@ export async function PUT(req: NextRequest) {
         org,
         member?.id || "",
       );
-      persist(latest);
+      await persist(latest);
       return reply({
         grant: view(latest, s),
         issued: { loginId, password, account },
@@ -495,7 +594,7 @@ export async function PUT(req: NextRequest) {
       )
         return reply(null, 403);
       u.disabled = !u.disabled;
-      revoke(body.target);
+      await revoke(body.target);
       log(
         state,
         s,
@@ -503,10 +602,10 @@ export async function PUT(req: NextRequest) {
         "",
         "",
       );
-      persist(state);
+      await persist(state);
     } else {
-      if (!s && limited("enquiry", 8)) return reply(null, 429);
-      save(state, s, body.rows, body.rev);
+      if (!s && (await limited("enquiry", 8))) return reply(null, 429);
+      await save(state, s, body.rows, body.rev);
     }
     return reply({ grant: view(state, s) });
   } catch (error) {
@@ -518,8 +617,10 @@ export async function PUT(req: NextRequest) {
     );
   }
 }
-export function DELETE(req: NextRequest) {
+export async function DELETE(req: NextRequest) {
+  requireBackend();
   if (!mutateAllowed(req)) return reply(null, 403);
-  sessions.delete(token(req));
+  if (hosted) await gateway("close", { digest: digest(token(req)) });
+  else sessions.delete(token(req));
   return setToken(req, reply(null), "");
 }

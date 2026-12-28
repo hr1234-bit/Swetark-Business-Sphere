@@ -468,10 +468,8 @@ export default function Manage() {
               {access.session?.account} ID ·{" "}
               <strong>{access.session?.loginId}</strong>
             </p>
-            <p>
-              Records are saved on this local server. Use fictional data only.
-            </p>
-            {access.session?.superAdmin && (
+            <p>Keep your login details and recovery code private.</p>
+            {access.session?.canReset && (
               <>
                 <p>
                   Reset clears shared records for all organisations. Keep a

@@ -1,19 +1,58 @@
 ﻿import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 const db = new PGlite();
 try {
   await db.exec(`create schema auth;
-create role anon; create role authenticated;
+create role anon; create role authenticated; create role service_role bypassrls;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid')::uuid$$;
 grant usage on schema auth to authenticated;`);
-  await db.exec(
-    readFileSync(
-      "supabase/migrations/202612240001_businesssphere.sql",
-      "utf8",
-    ).replace(/^\uFEFF/, ""),
-  );
+  for (const file of readdirSync("supabase/migrations").sort()) {
+    if (file.endsWith(".sql"))
+      await db.exec(
+        readFileSync("supabase/migrations/" + file, "utf8").replace(
+          /^\uFEFF/,
+          "",
+        ),
+      );
+  }
+  const rpc = async (op, args = {}) =>
+    (
+      await db.query("select public.sphere_runtime($1,$2::jsonb) as result", [
+        op,
+        JSON.stringify(args),
+      ])
+    ).rows[0].result;
+  for (const role of ["authenticated", "anon"]) {
+    await db.exec("set role " + role);
+    await assert.rejects(rpc("read"), /permission denied/);
+    for (const name of ["sphere_sessions", "sphere_workspace", "sphere_limits"])
+      await assert.rejects(
+        db.exec("select * from " + name),
+        /permission denied/,
+      );
+    await db.exec("reset role");
+  }
+  await db.exec("set role service_role");
+  assert.equal(await rpc("read"), null);
+  assert.equal(await rpc("commit", { rev: 1, users: {} }), true);
+  assert.equal(await rpc("commit", { rev: 1, users: { stale: true } }), false);
+  assert.deepEqual(await rpc("read"), { rev: 1, users: {} });
+  const testSession = {
+    digest: "fixture",
+    loginId: "test",
+    tag: "tag",
+    previous: "",
+    expires: new Date(Date.now() + 60000).toISOString(),
+  };
+  await rpc("open", testSession);
+  assert.equal((await rpc("session", testSession)).login_id, "test");
+  await rpc("revoke", testSession);
+  assert.equal(await rpc("session", testSession), null);
+  assert.equal(await rpc("limit", { bucket: "demo", max: 1 }), false);
+  assert.equal(await rpc("limit", { bucket: "demo", max: 1 }), true);
+  await db.exec("reset role");
   const [a, b, user, staff] = Array.from({ length: 4 }, () =>
     crypto.randomUUID(),
   );

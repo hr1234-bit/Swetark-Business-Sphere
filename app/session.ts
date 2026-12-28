@@ -26,6 +26,7 @@ type Grant = {
   account: Account;
   loginId: string;
   superAdmin: boolean;
+  canReset: boolean;
   member: boolean;
   db: DB;
   rev: number;
@@ -107,6 +108,7 @@ export function useSession() {
       | { loginId: string; password: string; expectedAccount: Account }
       | {
           action: "createClient";
+          proof?: string;
           password: string;
           email: string;
         },
@@ -119,6 +121,14 @@ export function useSession() {
     if (!response.ok) {
       if (response.status === 429)
         throw Error("Too many attempts. Try again in a minute.");
+      if ("action" in credentials && response.status === 401)
+        throw Error(
+          "The verification code is invalid or expired. Request a new code.",
+        );
+      if ("action" in credentials && response.status === 409)
+        throw Error("This email already has a Client ID. Please sign in.");
+      if ("action" in credentials && response.status === 403)
+        throw Error("New registrations are currently closed.");
       if ("action" in credentials && response.status === 422)
         throw Error(emailError);
       if ("action" in credentials)

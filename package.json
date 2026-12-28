@@ -9,6 +9,8 @@
     "lint": "eslint app",
     "typecheck": "tsc --noEmit",
     "test:db": "node tests/policies.mjs",
+    "test:verified": "node tests/verified.mjs",
+    "test:hosted": "node --env-file=.env.hosted.local tests/hosted.mjs",
     "test:sections": "node tests/home-sections.mjs",
     "test:browser": "node tests/browser.mjs"
   },

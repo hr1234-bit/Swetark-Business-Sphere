@@ -71,4 +71,4 @@ See [current operating notes](README.md) and [organisation regression tests](tes
 
 - [Routing, browser storage, organisation filtering and dashboards](app/page.tsx) · [Session API](app/api/session/route.ts) · [Sign-in and registration routing](app/sign-in.tsx)
 - [Requirements, recommendations and referrals](app/work.tsx) · [Service and membership controls](app/manage.tsx) · [Validation](app/ui.tsx) · [Catalogue and matching rules](app/model.ts)
-- [Reports](app/reports.tsx) · [Public pages](app/public.tsx) · [Explore navigation](app/header.tsx) · [SQL migration](supabase/migrations/202612240001_businesssphere.sql) · [Browser suite](tests/browser.mjs) · [Policy tests](tests/policies.mjs)
+- [Reports](app/reports.tsx) · [Public pages](app/public.tsx) · [Explore navigation](app/header.tsx) · [SQL migration](supabase/migrations/20261228092142_businesssphere.sql) · [Browser suite](tests/browser.mjs) · [Policy tests](tests/policies.mjs)

@@ -1,3 +1,4 @@
+import { hosted, gateway, requireBackend } from "./hosted";
 import { normalizeEmail, emailError } from "../../email";
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
@@ -57,7 +58,13 @@ function check(
 ): asserts condition {
   if (!condition) throw new InputError(message);
 }
-export function load(): State {
+export async function load(): Promise<State> {
+  requireBackend();
+  if (hosted) {
+    const state = await gateway<State | null>("read");
+    if (state) return state;
+    return { db: scope({ db: seed(), users: {}, rev: 0 }), users: {}, rev: 0 };
+  }
   try {
     return JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
@@ -65,8 +72,15 @@ export function load(): State {
     return { db: seed(), users: {}, rev: 0 };
   }
 }
-// Transactions are synchronous on the single local Node server. Only publish complete snapshots.
-export function persist(state: State) {
+export async function persist(state: State) {
+  if (hosted) {
+    state.rev++;
+    check(
+      await gateway<boolean>("commit", state),
+      "The workspace changed. Refresh and try again.",
+    );
+    return;
+  }
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   state.rev++;
   const temp = file + ".tmp";
@@ -239,7 +253,7 @@ function registrationList(raw: unknown, fields: string) {
 
 // Incomplete registrations are private to the owner. Publish all linked
 // records together only after a plan has been selected and confirmed.
-export function saveRegistration(
+export async function saveRegistration(
   state: State,
   s: Identity,
   rev: number,
@@ -337,17 +351,17 @@ export function saveRegistration(
   };
   if (!finish) {
     (state.registrations ??= {})[s.loginId] = setup;
-    persist(state);
+    await persist(state);
     return;
   }
   check(
     previous?.step === steps.length - 1 && step === previous.step,
     "Complete the registration steps first.",
   );
-  save(state, s, [{ ...profile, kind: "Organisation" }], rev, setup);
+  await save(state, s, [{ ...profile, kind: "Organisation" }], rev, setup);
 }
 
-export function save(
+export async function save(
   state: State,
   s: Identity | undefined,
   raw: unknown,
@@ -522,6 +536,12 @@ export function save(
         ])
           profile[key] = x[key] || "";
         if (old && old.Email !== x.Email) delete state.verifiedEmails?.[x.id];
+        if (
+          hosted &&
+          !old &&
+          state.users[s.loginId]?.email?.toLowerCase() === x.Email.toLowerCase()
+        )
+          (state.verifiedEmails ??= {})[x.id] = x.Email;
         put(profile);
         if (!old && setup) {
           const plan = byId(setup.planId);
@@ -861,5 +881,5 @@ export function save(
     kind === "Candidate" ? "" : first.org,
     kind === "Requirement" ? x.id : first.link || first.id,
   );
-  persist(state);
+  await persist(state);
 }

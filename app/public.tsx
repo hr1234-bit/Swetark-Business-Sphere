@@ -7,11 +7,11 @@ import { Catalogue, Guide } from "./solutions";
 import SignIn from "./sign-in";
 const info: Record<string, string[]> = {
   Privacy: [
-    "Draft for legal review",
-    "This local server stores sign-in details and business records for your organisation and authorised staff. Use fictional information only. A super administrator can reset workspace data.",
+    "Your information",
+    "BusinessSphere stores account details and business records for your organisation and authorised staff. Contact Swetark if you need help accessing or correcting your records.",
   ],
   Terms: [
-    "Draft for legal review",
+    "Using BusinessSphere",
     "Workspace entries do not create contracts, placements or service commitments. Membership benefits and pricing are subject to approval.",
   ],
 };
@@ -173,7 +173,7 @@ export default function Public({
                     registration.{" "}
                   </strong>
                 )}
-                Use fictional details on this local workspace.
+                You can save your progress and return with your Client ID.
               </p>
               <RegistrationWizard
                 notices={

@@ -1,6 +1,18 @@
 # Swetark BusinessSphere
 
-This repository contains the Next.js application. The public website launch is on hold until client sign-in and organisation registration work on a hosted server. GitHub Pages cannot run the session API.
+## Hosted setup
+
+The repository includes a Next.js server and Supabase migrations. Keep the local and hosted environments separate. GitHub contains the source code. A website deployment needs an authorised Next.js host.
+
+1. Install with `npm ci` on Node 24 and run `npm run build`. The production server must have `SPHERE_BACKEND=supabase`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SPHERE_GATEWAY_SECRET`. Keep the server secret out of all public environment variables. Supply fresh hosted admin IDs and hashes separately. Never deploy the local test credentials or `.sphere-clients`.
+2. The initial Supabase project has the three migrations in this repository. On a new project apply them in version order. For the gateway generate a random 48-byte base64url secret, put it only in private server settings, and substitute its SHA-256 hexadecimal digest for `__GATEWAY_DIGEST__` in `scripts/sphere-gateway.ts.template`. Deploy that result as the `sphere-gateway` Edge Function with its own key check and platform JWT verification disabled. The function uses its managed server key to access only the fixed workspace RPC. Never save a service role key in the website.
+3. Leave `SPHERE_SIGNUP=closed` until the project's [custom SMTP sender](https://supabase.com/docs/guides/auth/auth-smtp) is configured. Add `{{ .Token }}` to the Supabase Magic Link and Confirm signup templates. Test `SPHERE_SIGNUP=verified` in a private deployment with a real external inbox before opening registration. The app verifies the code through Supabase Auth and issues a Client ID only after confirmation. Returning clients use their ID and password. Recovery uses the one-time code saved during registration.
+4. Run `npm run test:db` for isolated SQL checks and `npm run test:verified` after building for registration with a simulated OTP provider. With the server configuration saved privately in `.env.hosted.local`, `npm run test:hosted` checks the closed signup gate and login sessions across separate Next.js processes. This test creates temporary session and rate-limit records. It does not send email.
+5. Check the deployed URL and try an external signup, registration, repeat login, sign-out and admin access before inviting users.
+
+### Hosted storage model
+
+The application stores a revisioned JSON snapshot in `sphere_workspace`, hashed session IDs in `sphere_sessions`, and throttling counters in `sphere_limits`. Only the backend can use the storage RPC. The API enforces workspace boundaries. Each update checks the previous revision so concurrent saves cannot silently overwrite each other. The initial 20 relational tables are available for future migration. They are not populated by the snapshot adapter. This design is suitable for a small pilot. Concurrent work across different organisations can lead to a refresh prompt. Move high-volume workloads to per-organisation transactions before scaling.
 
 ## Run locally
 
@@ -16,7 +28,7 @@ The Explore menu groups BusinessSphere information, service categories and plann
 
 ## Email addresses
 
-Client signup accepts personal and work addresses, including custom domains. The address pre-fills the business email during registration and can be changed there or in Profile. The site checks address format only. It does not confirm mailbox existence or ownership. No email provider configuration is required. Sign in with your issued ID and password.
+Client signup accepts personal and work addresses, including custom domains. The address pre-fills the business email during registration and can be changed there or in Profile. In local mode the site checks address format only. It does not confirm mailbox existence or ownership. No email provider configuration is required. Sign in with your issued ID and password.
 
 ## Access on this installation
 
@@ -47,7 +59,7 @@ Client notifications show up to 100 recent activity entries from other accounts 
 
 On a fresh checkout run `node scripts/accounts.mjs` once to initialise the three local IDs and random passwords. Save the output privately. It refuses to overwrite an existing .env.local file. Passwords containing an ID are for localhost testing only. Replace any predictable credentials via Settings before sharing a server.
 
-The session route reads the initial salted scrypt hashes from .env.local and supports the previous client hash files. New logins, changed hashes, recovery-code hashes, permissions and records use `.sphere-clients/workspace.json`. Keep this directory and the environment file private on a writable local disk. A password saved through Settings supersedes the initial hash. Sessions use an HttpOnly cookie, expire after eight hours and end on server restart. One Node process handles the workspace. Do not use a multi-instance or ephemeral deployment with this storage.
+In local mode the session route reads the initial salted scrypt hashes from .env.local and supports the previous client hash files. New logins, changed hashes, recovery-code hashes, permissions and records use `.sphere-clients/workspace.json`. Keep this directory and the environment file private on a writable local disk. A password saved through Settings supersedes the initial hash. Sessions use an HttpOnly cookie, expire after eight hours and end on server restart. One Node process handles the workspace. Do not use a multi-instance or ephemeral deployment with this storage.
 
 The server filters workspace records and checks writes against the signed-in account, assigned organisation and record status. Changes are visible from other browsers connected to the same server on sign-in, navigation, tab focus or reload. Older browser records in `swetark-demo-v2` are untouched. They have no verified server ownership, so they are never automatically uploaded or merged.
 
@@ -69,7 +81,6 @@ Run `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:browser`
 
 ## Before live use
 
-- Before accepting real customer data, use managed authentication, durable tenant storage, backups, verified recovery, deployment-specific access testing and tamper-resistant audit retention. This local workspace has no email delivery or hosted identity provider.
-- The SQL under supabase/migrations is an initial relational schema with row policies, composite tenant keys and restricted grants. It has not been applied remotely. Some related fields use JSON or arrays. Complete the schema for reviews, consent history, notifications, START placements and team administration. Add authorised server transactions for provisioning, transitions and immutable logging. Connect Supabase Auth, implement validation and permission checks, and test with separate tenants in approved staging. Review [Supabase row security](https://supabase.com/docs/guides/database/postgres/row-level-security) and grants before exposing any table.
-- Configure approved integrations only after providers supply contracts and test access. No real verification, training, placement or service fulfilment occurs. Account preferences and global controls are stored for demonstration only. The activity log is stored on the local server. Chair history uses linked requests and engagements. Multiple placements require separate selections. The health trend counts strong responses without issuing an audited score.
+- Before accepting customer data, verify email delivery and recovery, plan backups, and review access controls and retention in the deployed environment.
+- Configure approved integrations only after providers supply contracts and test access. No real verification, training, placement or service fulfilment occurs. Account preferences and global controls are stored for demonstration only. The activity log is part of the workspace data. Chair history uses linked requests and engagements. Multiple placements require separate selections. The health trend counts strong responses without issuing an audited score.
 - Obtain legal and privacy review, branding and membership approval, end-to-end security and accessibility reviews, backup and monitoring plans, and explicit hosting approval.
