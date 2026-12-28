@@ -45,23 +45,65 @@ export function useSession() {
   const [mode, setMode] = useState<
     "local" | "verified" | "closed" | "loading" | "unavailable"
   >("loading");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
+  const [linkError, setLinkError] = useState("");
+  const signupRequest = useRef(0);
   useEffect(() => {
     if (publicOnly) return;
-    const controller = new AbortController();
-    fetch(endpoint + "?signup", {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      })
-      .then(({ mode }) => setMode(mode))
-      .catch(() => {
-        if (!controller.signal.aborted) setMode("unavailable");
-      });
-    return () => controller.abort();
+    // Fragments are never sent in the initial HTTP request. Strip the secret
+    // before routing, and exchange it just once even under React Strict Mode.
+    const prefix = "#verify-email=";
+    async function initialise() {
+      const verifying = location.hash.startsWith(prefix);
+      if (!verifying && signupRequest.current) return;
+      const version = ++signupRequest.current;
+      const tokenHash = verifying ? location.hash.slice(prefix.length) : "";
+      if (verifying) {
+        history.replaceState(history.state, "", "#Register");
+        setMode("loading");
+        setVerifiedEmail("");
+        setLinkError("");
+      }
+      try {
+        if (verifying) {
+          const result = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "verifyEmail", tokenHash }),
+          });
+          const info = result.ok ? await result.json() : null;
+          if (version !== signupRequest.current) return;
+          if (result.status === 403) return setMode("closed");
+          if (result.ok) setVerifiedEmail(info.email);
+          else
+            setLinkError(
+              result.status === 401
+                ? "This link has expired or was already used. Request a new link below."
+                : "We couldn't verify this link. Try again in a minute.",
+            );
+          setMode("verified");
+          return;
+        }
+        const response = await fetch(endpoint + "?signup", {
+          cache: "no-store",
+        });
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (version !== signupRequest.current) return;
+        setVerifiedEmail(data.email || "");
+        setMode(data.mode);
+      } catch {
+        if (version === signupRequest.current) setMode("unavailable");
+      }
+    }
+    void initialise();
+    window.addEventListener("hashchange", initialise);
+    return () => window.removeEventListener("hashchange", initialise);
   }, []);
+  function resetProof() {
+    setVerifiedEmail("");
+    setLinkError("");
+  }
   const [recovery, setRecovery] = useState("");
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
@@ -132,7 +174,6 @@ export function useSession() {
       | { loginId: string; password: string; expectedAccount: Account }
       | {
           action: "createClient";
-          proof?: string;
           password: string;
           email: string;
         },
@@ -145,10 +186,10 @@ export function useSession() {
     if (!response.ok) {
       if (response.status === 429)
         throw Error("Too many attempts. Try again in a minute.");
-      if ("action" in credentials && response.status === 401)
-        throw Error(
-          "The verification code is invalid or expired. Request a new code.",
-        );
+      if ("action" in credentials && response.status === 401) {
+        resetProof();
+        throw Error("Your email verification expired. Request a new link.");
+      }
       if ("action" in credentials && response.status === 409)
         throw Error("This email already has a Client ID. Please sign in.");
       if ("action" in credentials && response.status === 403)
@@ -174,6 +215,7 @@ export function useSession() {
     const { recovery, ...data } = (await response.json()) as Grant & {
       recovery?: string;
     };
+    resetProof();
     update(data);
     if (recovery) setRecovery(data.loginId + " " + recovery);
     return data;
@@ -227,6 +269,9 @@ export function useSession() {
   }
   return {
     mode,
+    verifiedEmail,
+    linkError,
+    resetProof,
     session,
     authenticate,
     refresh,

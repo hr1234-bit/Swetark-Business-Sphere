@@ -27,13 +27,14 @@ globalThis.fetch = async (url, init) => {
     if (
       body.type !== "email" ||
       !pending ||
-      body.email !== pending ||
-      body.token !== "19283746"
+      body.email !== undefined ||
+      body.token_hash !== "a".repeat(64)
     )
       return Response.json({}, { status: 403 });
+    const email = pending;
     pending = undefined;
     return Response.json({
-      user: { email: body.email, email_confirmed_at: new Date().toISOString() },
+      user: { email, email_confirmed_at: new Date().toISOString() },
     });
   }
   assert.equal(url, base + "/functions/v1/sphere-gateway");

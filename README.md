@@ -2,7 +2,7 @@
 
 [Open the public website](https://swetark-automation.github.io/Swetark-Business-Sphere/)
 
-The public edition provides company information, service catalogues, membership information, the role library and the capacity planner. Login, registration, workspace access and submissions remain in the separate Next.js application.
+Until the account server is connected, Sign in opens an availability notice with a contact link. The public edition provides company information, service catalogues, membership information, the role library and the capacity planner. Login, registration, workspace access and submissions remain in the separate Next.js application.
 
 Run `npm run build:pages` and `npm run test:pages` for a local check. After syncing main, `npm run publish:pages` builds, tests and updates the dedicated `gh-pages` branch with the public export. GitHub Pages serves the root of that branch.
 
@@ -12,8 +12,8 @@ The repository includes a Next.js server and Supabase migrations. Keep the local
 
 1. Install with `npm ci` on Node 24 and run `npm run build`. The production server must have `SPHERE_BACKEND=supabase`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SPHERE_GATEWAY_SECRET`. Keep the server secret out of all public environment variables. Supply fresh hosted admin IDs and hashes separately. Never deploy the local test credentials or `.sphere-clients`.
 2. The initial Supabase project has the three migrations in this repository. On a new project apply them in version order. For the gateway generate a random 48-byte base64url secret, put it only in private server settings, and substitute its SHA-256 hexadecimal digest for `__GATEWAY_DIGEST__` in `scripts/sphere-gateway.ts.template`. Deploy that result as the `sphere-gateway` Edge Function with its own key check and platform JWT verification disabled. The function uses its managed server key to access only the fixed workspace RPC. Never save a service role key in the website.
-3. Leave `SPHERE_SIGNUP=closed` until the project's [custom SMTP sender](https://supabase.com/docs/guides/auth/auth-smtp) is configured. Add `{{ .Token }}` to the Supabase Magic Link and Confirm signup templates. Test `SPHERE_SIGNUP=verified` in a private deployment with a real external inbox before opening registration. The app verifies the code through Supabase Auth and issues a Client ID only after confirmation. Returning clients use their ID and password. Recovery uses the one-time code saved during registration.
-4. Run `npm run test:db` for isolated SQL checks and `npm run test:verified` after building for registration with a simulated OTP provider. With the server configuration saved privately in `.env.hosted.local`, `npm run test:hosted` checks the closed signup gate and login sessions across separate Next.js processes. This test creates temporary session and rate-limit records. It does not send email.
+3. Leave `SPHERE_SIGNUP=closed` until the project's [custom SMTP sender](https://supabase.com/docs/guides/auth/auth-smtp) is configured. In Supabase Auth, set Site URL to the HTTPS account server origin. Copy [the verification email](supabase/templates/verify-email.html) into **both** Confirm signup and Magic Link templates. Disable link tracking in the email provider to preserve URL fragments. Test `SPHERE_SIGNUP=verified` in a private deployment with a real external inbox before opening registration. The browser removes the token hash from the URL and submits it to the server. Supabase confirms the address, then a short-lived HttpOnly cookie binds password setup to that address for 15 minutes. Returning clients sign in with their ID and password. Recovery uses the one-time code saved during registration.
+4. Run `npm run test:db` for isolated SQL checks and `npm run test:verified` after building for registration with simulated email links. With the server configuration saved privately in `.env.hosted.local`, `npm run test:hosted` checks the closed signup gate and login sessions across separate Next.js processes. This test creates temporary session and rate-limit records. It does not send email.
 5. Check the deployed URL and try an external signup, registration, repeat login, sign-out and admin access before inviting users.
 
 ### Deploy the account server
@@ -44,7 +44,7 @@ The Explore menu groups BusinessSphere information, service categories and plann
 
 ## Email addresses
 
-Client signup accepts personal and work addresses, including custom domains. The address pre-fills the business email during registration and can be changed there or in Profile. In local mode the site checks address format only. It does not confirm mailbox existence or ownership. No email provider configuration is required. Sign in with your issued ID and password.
+Client signup accepts personal and work addresses, including custom domains. The address pre-fills the business email during registration and can be changed there or in Profile. New client signup defaults to closed, including on localhost. Existing accounts remain usable. To test real verification locally, use a dedicated development Supabase project configured with the local Site URL, email templates, private server settings and verified signup. The isolated browser suite alone opts into offline fixture creation. Sign in with your issued ID and password.
 
 ## Access on this installation
 

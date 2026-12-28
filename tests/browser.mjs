@@ -10,6 +10,7 @@ import { mkdtempSync, readdirSync, unlinkSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 const clients = mkdtempSync(join(process.cwd(), ".next", "test-clients-"));
 config.SPHERE_CLIENT_DIR = clients;
+config.SPHERE_SIGNUP = "local";
 // Exercise an upgrade with obsolete environment settings.
 config.SPHERE_ORGANISATION_ID = "ORG-1001";
 config.SPHERE_ORGANISATION_HASH = config.SPHERE_CLIENT_HASH;

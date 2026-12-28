@@ -115,12 +115,26 @@ try {
       name: "Create Client ID",
       exact: true,
     });
-    assert.equal(await login.count(), origin ? 1 : 0);
+    assert.equal(await login.count(), 1);
     assert.equal(await create.count(), signup ? 1 : 0);
     if (origin) {
       assert.equal(await login.getAttribute("href"), origin + "/#Login");
       if (signup)
         assert.equal(await create.getAttribute("href"), origin + "/#Register");
+    }
+    if (!origin) {
+      await login.click();
+      await p
+        .getByRole("heading", { name: "Sign-in is currently unavailable" })
+        .waitFor();
+      await verify("Account access");
+      await p
+        .getByRole("link", { name: "Contact Swetark", exact: true })
+        .click();
+      await p.locator('[data-section="Contact Us"]').waitFor();
+      await visit("Home");
+      if (width < 500)
+        await p.getByRole("button", { name: "Open navigation" }).click();
     }
     await p
       .getByRole("link", { name: "About Us", exact: true })

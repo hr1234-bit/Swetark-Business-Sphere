@@ -54,17 +54,64 @@ try {
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   const email = "validation@example.test",
     password = randomBytes(20).toString("hex");
-  await p.goto(base + "/#Register");
-  await field("Email").fill(email);
-  await click("Send verification code");
-  await field("proof").fill("00000000");
+  const sender = await browser.newPage();
+  await sender.goto(base + "/#Register");
+  await sender.locator("#signup-email").fill(email);
+  await sender.getByRole("button", { name: "Send verification link" }).click();
+  await sender.getByText(/check your inbox/i).waitFor({ timeout: 7500 });
+  assert.equal(await sender.locator("input[type=password]").count(), 0);
+  const tryCreate = async (tab, address) =>
+    (
+      await tab.request.post(base + "/api/session", {
+        headers: { origin: base },
+        data: {
+          action: "createClient",
+          email: address,
+          password,
+          proof: "19283746",
+        },
+      })
+    ).status();
+  assert.equal(await tryCreate(sender, email), 401);
+  const link = base + "/#verify-email=" + "a".repeat(64);
+  await p.goto(base + "/#verify-email=" + "b".repeat(64));
+  await p.getByText(/expired or was already used/).waitFor();
+  assert.equal(await tryCreate(p, email), 401);
+  // A mail app can also open a link in an already loaded tab.
+  await p.goto(base + "/#verify-email=" + "c".repeat(64));
+  await p.getByText(/expired or was already used/).waitFor();
+  await p.goto(link);
+  await p.getByText(/Email verified/).waitFor();
+  assert.equal(p.url(), base + "/#Register");
+  assert.equal(await field("Email").inputValue(), email);
+  assert(await field("Email").evaluate((el) => el.readOnly));
+  const proofCookie = (await p.context().cookies()).find(
+    (c) => c.name === "sphere_signup",
+  );
+  assert(proofCookie?.httpOnly);
+  assert(
+    proofCookie.expires > Date.now() / 1000 &&
+      proofCookie.expires <= Date.now() / 1000 + 901,
+  );
+  await sender
+    .context()
+    .addCookies([{ ...proofCookie, value: "x" + proofCookie.value.slice(1) }]);
+  assert.equal(await tryCreate(sender, email), 401);
+  assert.equal(await tryCreate(p, "other@example.test"), 401);
+  const replay = await browser.newPage();
+  await replay.goto(link);
+  await replay
+    .getByText(/expired or was already used/)
+    .waitFor({ timeout: 7500 });
+  assert.equal(await tryCreate(replay, email), 401);
+  await p.reload();
   await field("password").fill(password);
   await field("confirmPassword").fill(password);
   await click("Create Client ID");
-  await p.getByText(/verification code is invalid/i).waitFor();
-  await field("proof").fill("19283746");
-  await click("Create Client ID");
   const id = await p.locator(".clientIdentity h3").innerText();
+  assert(
+    !(await p.context().cookies()).some((c) => c.name === "sphere_signup"),
+  );
   assert.match(id, /^SBS-\d{8}$/);
   assert.equal(await field("Email").inputValue(), email);
   async function setup(p, company) {
@@ -125,7 +172,7 @@ try {
     "Initial client completed registration and retained only their organisation on reload",
   );
   console.log(
-    "Simulated OTP rejected invalid code, confirmed signup, registration and second-browser sign-in",
+    "Verified simulated email link across devices, blocked invalid links, reuse and email changes, verified returning login",
   );
 } finally {
   await browser?.close();

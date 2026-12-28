@@ -10,7 +10,15 @@ import s from "./sign-in.module.css";
 
 export default function SignIn() {
   const {
-    access: { mode, session, authenticate, signOut },
+    access: {
+      mode,
+      session,
+      authenticate,
+      signOut,
+      verifiedEmail,
+      linkError,
+      resetProof,
+    },
     requested,
     list,
     id,
@@ -35,7 +43,7 @@ export default function SignIn() {
   const [creating, setCreating] = useState(registration);
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
-  const sendCode = creating && mode === "verified" && email !== sentTo;
+  const sendLink = creating && mode === "verified" && !verifiedEmail;
   const [visible, show] = useState(false);
   const [confirmationVisible, showConfirmation] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -143,9 +151,9 @@ export default function SignIn() {
               ? "Enter your ID and the one-time code saved during registration or in Settings. If you lost the code, contact your administrator. Choose a new password without your ID."
               : creating
                 ? mode === "verified"
-                  ? sendCode
-                    ? "We will email you a code to confirm this address."
-                    : "Enter the code sent to your email and choose a password."
+                  ? sendLink
+                    ? "Enter your personal or work email. Open the link we send you to continue."
+                    : "Email verified. Choose a password to create your Client ID."
                   : "Use a personal or work email. Save your ID and recovery code on the next screen."
                 : admin
                   ? "Enter your Admin ID and password to open the admin dashboard."
@@ -155,14 +163,14 @@ export default function SignIn() {
           </p>
           <form
             className={s.form}
-            key={account + (creating ? "create" : "login")}
+            key={account + (creating ? "create" : "login") + verifiedEmail}
             onInput={() => setError("")}
             onSubmit={async (e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
               const loginId = String(form.get("loginId") || "").trim(),
                 password = String(form.get("password") || "");
-              if (sendCode) {
+              if (sendLink) {
                 setBusy(true);
                 try {
                   const r = await fetch("/api/session", {
@@ -170,11 +178,13 @@ export default function SignIn() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ action: "sendVerification", email }),
                   });
-                  if (r.ok) setSentTo(email);
-                  else
+                  if (r.ok) {
+                    setSentTo(email);
+                    resetProof();
+                  } else
                     setError(
                       r.status === 429
-                        ? "Please wait before requesting another code."
+                        ? "Please wait before requesting another link."
                         : "Email verification is unavailable. Please try again later.",
                     );
                 } catch {
@@ -213,11 +223,7 @@ export default function SignIn() {
                   creating
                     ? {
                         action: "createClient",
-                        proof:
-                          mode === "verified"
-                            ? String(form.get("proof"))
-                            : undefined,
-                        email,
+                        email: verifiedEmail || email,
                         password,
                       }
                     : { loginId, password, expectedAccount: account },
@@ -263,8 +269,13 @@ export default function SignIn() {
                   pattern={emailPattern}
                   title={emailError}
                   disabled={busy}
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  readOnly={!!verifiedEmail}
+                  value={verifiedEmail || email}
+                  onChange={(event) => {
+                    setSentTo("");
+                    resetProof();
+                    setEmail(event.target.value);
+                  }}
                 />
               </div>
             )}
@@ -301,32 +312,33 @@ export default function SignIn() {
                 />
               </label>
             )}
-            {creating && mode === "verified" && !sendCode && (
-              <>
-                <label>
-                  Verification code
-                  <input
-                    name="proof"
-                    autoComplete="one-time-code"
-                    inputMode="numeric"
-                    pattern="[0-9]{6,10}"
-                    required
-                    maxLength={10}
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setSentTo("");
-                    setError("");
-                  }}
-                >
-                  Request a new code
-                </button>
-              </>
+            {sendLink && sentTo && (
+              <p className={s.sent} role="status">
+                Check your inbox at <strong>{sentTo}</strong>. Open the
+                verification link, then choose your password in the tab that
+                opens. Check your spam folder if the email is missing.
+              </p>
             )}
-            {!sendCode && (
+            {sendLink && linkError && (
+              <p role="alert" className={s.error}>
+                {linkError}
+              </p>
+            )}
+            {creating && verifiedEmail && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  resetProof();
+                  setEmail("");
+                  setSentTo("");
+                  setError("");
+                }}
+              >
+                Use another email
+              </button>
+            )}
+            {!sendLink && (
               <div>
                 <label htmlFor="workspace-password">
                   {creating
@@ -365,7 +377,7 @@ export default function SignIn() {
                 </div>
               </div>
             )}
-            {!sendCode && (creating || recovery) && (
+            {!sendLink && (creating || recovery) && (
               <div>
                 <label htmlFor="confirm-password">Confirm password</label>
                 <div className={s.password}>
@@ -408,8 +420,10 @@ export default function SignIn() {
                 : recovery
                   ? "Reset password"
                   : creating
-                    ? sendCode
-                      ? "Send verification code"
+                    ? sendLink
+                      ? sentTo
+                        ? "Resend verification link"
+                        : "Send verification link"
                       : "Create " + account + " ID"
                     : "Sign in"}
               <ArrowRight size={17} />

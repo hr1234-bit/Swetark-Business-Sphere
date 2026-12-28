@@ -5,8 +5,12 @@ import { BackHome, Link, useStore, CopyValue } from "./ui";
 import RegistrationWizard from "./registration";
 import { Catalogue, Guide } from "./solutions";
 import SignIn from "./sign-in";
-import { publicOnly, sitePath } from "./site-mode";
+import { publicOnly, sitePath, accountOrigin } from "./site-mode";
 const info: Record<string, string[]> = {
+  "Account access": [
+    "Sign-in is currently unavailable",
+    "Client and admin sign-in and new Client ID registration are closed on this site. For help with an existing account, contact Swetark. Please keep your password and recovery code private.",
+  ],
   Privacy: [
     "Your information",
     publicOnly
@@ -21,6 +25,7 @@ const info: Record<string, string[]> = {
 export const publicPages = [
   "Home",
   "Explore",
+  ...(publicOnly && !accountOrigin ? ["Account access"] : []),
   ...(publicOnly ? [] : ["Login", "Forgot password", "Register"]),
   "Membership",
   "Contact",
@@ -108,6 +113,11 @@ export default function Public({
             <article className="card prose">
               <h2>{info[page][0]}</h2>
               <p>{info[page][1]}</p>
+              {page === "Account access" && (
+                <Link primary to="Contact Us">
+                  Contact Swetark
+                </Link>
+              )}
               {!publicOnly && page === "Privacy" && (
                 <small>
                   Location lists use{" "}

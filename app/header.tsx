@@ -63,11 +63,13 @@ export function Header({
   } = useStore();
   const registering = session && session.account !== "Admin" && !session.db.org;
   const showWorkspace =
-    (!publicOnly || !!accountOrigin) &&
+    current !== "Account access" &&
     current !== "Login" &&
     current !== "Register";
   const workspace = publicOnly
-    ? accountOrigin + "/#Login"
+    ? accountOrigin
+      ? accountOrigin + "/#Login"
+      : "#Account%20access"
     : registering
       ? "#Register"
       : briefId
@@ -140,7 +142,7 @@ export function Header({
               {label}
             </a>
           ))}
-          {showWorkspace && (!publicOnly || showStart) && (
+          {showWorkspace && (showStart || !!session) && (
             <a className={s.mobileOnly} href={workspace} onClick={close}>
               {workspaceLabel}
             </a>
@@ -195,26 +197,19 @@ export function Header({
           </div>
         </nav>
         <div className={s.actions}>
-          {publicOnly && !accountOrigin && (
+          {publicOnly && current === "Account access" && (
             <a
               className={s.black}
-              href={
-                current === "Professional services"
-                  ? "#roles"
-                  : "#Professional services"
-              }
+              href="#Professional services"
               onClick={close}
             >
-              {current === "Professional services"
-                ? "Role library"
-                : "Services"}{" "}
-              <ArrowUpRight size={17} />
+              Services <ArrowUpRight size={17} />
             </a>
           )}
           {showWorkspace && (
             <a
               href={workspace}
-              className={publicOnly && !showStart ? s.black : s.desktop}
+              className={!session && !showStart ? s.black : s.desktop}
               onClick={close}
             >
               {workspaceLabel}

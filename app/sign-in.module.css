@@ -1,3 +1,9 @@
+.sent {
+  overflow-wrap: anywhere;
+  padding: 14px;
+  background: #f5f5f5;
+  line-height: 1.6;
+}
 .form {
   display: grid;
   gap: 16px;

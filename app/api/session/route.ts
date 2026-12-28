@@ -1,4 +1,4 @@
-import { hosted, gateway, digest, config, requireBackend } from "./hosted";
+import { hosted, gateway, digest, requireBackend } from "./hosted";
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { seed } from "../../model";
@@ -19,6 +19,13 @@ import {
 } from "./workspace";
 import { join } from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  sendLink,
+  redeemLink,
+  setProof,
+  verifiedEmail,
+  signupMode,
+} from "./email-link";
 import { normalizeEmail, emailError } from "../../email";
 
 const menus = {
@@ -186,14 +193,13 @@ function view(state: State, s?: Session) {
 }
 export async function GET(req: NextRequest) {
   requireBackend();
-  if (req.nextUrl.searchParams.has("signup"))
+  if (req.nextUrl.searchParams.has("signup")) {
+    const mode = signupMode();
     return reply({
-      mode: hosted
-        ? process.env.SPHERE_SIGNUP === "verified"
-          ? "verified"
-          : "closed"
-        : "local",
+      mode,
+      email: mode === "verified" ? verifiedEmail(req) : "",
     });
+  }
   if (hosted && !token(req) && !req.nextUrl.searchParams.has("catalogue"))
     return reply(null);
   const state = await load();
@@ -288,8 +294,7 @@ export async function POST(req: NextRequest) {
   if (Number(req.headers.get("content-length")) > 4096) return reply(null, 413);
   const body = await req.json().catch(() => null);
   if (body?.action === "sendVerification") {
-    if (!hosted || process.env.SPHERE_SIGNUP !== "verified")
-      return reply(null, 403);
+    if (signupMode() !== "verified") return reply(null, 403);
     const email = normalizeEmail(body.email);
     if (!email) return reply(null, 422);
     if (
@@ -297,13 +302,28 @@ export async function POST(req: NextRequest) {
       (await limited("verify", 30))
     )
       return reply(null, 429);
-    const { url, key } = config();
-    const result = await fetch(url + "/auth/v1/otp", {
-      method: "POST",
-      headers: { apikey: key, "Content-Type": "application/json" },
-      body: JSON.stringify({ email, create_user: true }),
-    });
-    return reply(null, result.ok ? 200 : result.status === 429 ? 429 : 503);
+    try {
+      const result = await sendLink(email);
+      return reply(null, result.ok ? 200 : result.status === 429 ? 429 : 503);
+    } catch {
+      return reply(null, 503);
+    }
+  }
+  if (body?.action === "verifyEmail") {
+    if (signupMode() !== "verified") return reply(null, 403);
+    if (
+      typeof body.tokenHash !== "string" ||
+      !/^[a-zA-Z0-9_-]{32,128}$/.test(body.tokenHash)
+    )
+      return reply(null, 401);
+    if (await limited("email-links", 60)) return reply(null, 429);
+    try {
+      const email = await redeemLink(body.tokenHash);
+      if (!email) return reply(null, 401);
+      return setProof(req, reply({ email }), email);
+    } catch {
+      return reply(null, 503);
+    }
   }
   if (
     typeof body?.password !== "string" ||
@@ -323,28 +343,15 @@ export async function POST(req: NextRequest) {
     if (password.trim().length < 10) return reply(null, 400);
     const email = normalizeEmail(body.email);
     if (!email) return reply({ error: emailError }, 422);
-    if (hosted && process.env.SPHERE_SIGNUP !== "verified")
-      return reply(null, 403);
+    const mode = signupMode();
+    if (mode === "closed") return reply(null, 403);
+    if (
+      mode === "verified" &&
+      verifiedEmail(req).toLowerCase() !== email.toLowerCase()
+    )
+      return reply(null, 401);
     if (await limited(hosted ? "signup:" + email.toLowerCase() : "signup", 8))
       return reply(null, 429);
-    if (hosted) {
-      if (typeof body.proof !== "string" || !/^\d{6,10}$/.test(body.proof))
-        return reply(null, 401);
-      const { url, key } = config();
-      const confirmation = await fetch(url + "/auth/v1/verify", {
-        method: "POST",
-        cache: "no-store",
-        headers: { apikey: key, "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "email", email, token: body.proof }),
-      });
-      if (!confirmation.ok) return reply(null, 401);
-      const { user: u } = await confirmation.json();
-      if (
-        !u?.email_confirmed_at ||
-        u.email?.toLowerCase() !== email.toLowerCase()
-      )
-        return reply(null, 401);
-    }
     const account = "Client";
     const code = randomBytes(18).toString("base64url");
     const hash = await hashed(password),
@@ -352,7 +359,7 @@ export async function POST(req: NextRequest) {
     const state = await load(),
       loginId = issue(state);
     if (
-      hosted &&
+      mode === "verified" &&
       Object.values(state.users).some(
         (u) => u.email?.toLowerCase() === email.toLowerCase(),
       )
@@ -360,12 +367,13 @@ export async function POST(req: NextRequest) {
       return reply(null, 409);
     state.users[loginId] = { account, hash, recovery, email };
     await persist(state);
-    return openSession(
+    const response = await openSession(
       req,
       state,
       { account, loginId, superAdmin: false },
       code,
     );
+    return setProof(req, response, "");
   }
   if (
     typeof body.loginId !== "string" ||
@@ -623,5 +631,5 @@ export async function DELETE(req: NextRequest) {
   if (!mutateAllowed(req)) return reply(null, 403);
   if (hosted) await gateway("close", { digest: digest(token(req)) });
   else sessions.delete(token(req));
-  return setToken(req, reply(null), "");
+  return setProof(req, setToken(req, reply(null), ""), "");
 }
