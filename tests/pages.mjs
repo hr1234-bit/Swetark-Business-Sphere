@@ -122,12 +122,56 @@ try {
       if (signup)
         assert.equal(await create.getAttribute("href"), origin + "/#Register");
     }
-    if (!origin) {
+    if (origin) {
+      await visit("Account access");
+      await p.getByRole("heading", { name: "Open your workspace" }).waitFor();
+      await verify("Account access");
+      const account = p.locator("main");
+      for (const [label, hash] of [
+        ["Client login", "Login"],
+        ["Admin login", "Login/admin"],
+      ]) {
+        assert.equal(
+          await account
+            .getByRole("link", { name: label, exact: true })
+            .getAttribute("href"),
+          origin + "/#" + hash,
+        );
+      }
+      assert.equal(
+        await account.getByRole("link", { name: "Create Client ID" }).count(),
+        signup ? 1 : 0,
+      );
+      assert.equal(
+        await p
+          .locator("header")
+          .getByRole("link", { name: "Sign in" })
+          .getAttribute("href"),
+        origin + "/#Login",
+      );
+      await visit("Home");
+      if (width < 500)
+        await p.getByRole("button", { name: "Open navigation" }).click();
+    } else {
       await login.click();
       await p
         .getByRole("heading", { name: "Sign-in is currently unavailable" })
         .waitFor();
       await verify("Account access");
+      assert.equal(
+        await p
+          .locator("header")
+          .getByRole("link", { name: "Sign in" })
+          .getAttribute("aria-disabled"),
+        "true",
+      );
+      assert.equal(
+        await p
+          .locator("header")
+          .getByRole("link", { name: "Services", exact: true })
+          .count(),
+        0,
+      );
       await p
         .getByRole("link", { name: "Contact Swetark", exact: true })
         .click();

@@ -5,12 +5,17 @@ import { BackHome, Link, useStore, CopyValue } from "./ui";
 import RegistrationWizard from "./registration";
 import { Catalogue, Guide } from "./solutions";
 import SignIn from "./sign-in";
-import { publicOnly, sitePath, accountOrigin } from "./site-mode";
+import { publicOnly, sitePath, accountOrigin, publicSignup } from "./site-mode";
 const info: Record<string, string[]> = {
-  "Account access": [
-    "Sign-in is currently unavailable",
-    "Client and admin sign-in and new Client ID registration are closed on this site. For help with an existing account, contact Swetark. Please keep your password and recovery code private.",
-  ],
+  "Account access": accountOrigin
+    ? [
+        "Open your workspace",
+        "Use your Client ID and password to sign in. Administrators can use the admin login.",
+      ]
+    : [
+        "Sign-in is currently unavailable",
+        "Client and admin sign-in and new registrations are currently closed. For help with an existing account, contact Swetark.",
+      ],
   Privacy: [
     "Your information",
     publicOnly
@@ -25,7 +30,7 @@ const info: Record<string, string[]> = {
 export const publicPages = [
   "Home",
   "Explore",
-  ...(publicOnly && !accountOrigin ? ["Account access"] : []),
+  ...(publicOnly ? ["Account access"] : []),
   ...(publicOnly ? [] : ["Login", "Forgot password", "Register"]),
   "Membership",
   "Contact",
@@ -111,9 +116,22 @@ export default function Public({
           )}
           {info[page] && (
             <article className="card prose">
-              <h2>{info[page][0]}</h2>
+              <h2 id={page === "Account access" ? "login-status" : undefined}>
+                {info[page][0]}
+              </h2>
               <p>{info[page][1]}</p>
-              {page === "Account access" && (
+              {page === "Account access" && accountOrigin && (
+                <div className="row">
+                  <a className="primary" href={accountOrigin + "/#Login"}>
+                    Client login
+                  </a>
+                  {publicSignup && (
+                    <a href={accountOrigin + "/#Register"}>Create Client ID</a>
+                  )}
+                  <a href={accountOrigin + "/#Login/admin"}>Admin login</a>
+                </div>
+              )}
+              {page === "Account access" && !accountOrigin && (
                 <Link primary to="Contact Us">
                   Contact Swetark
                 </Link>

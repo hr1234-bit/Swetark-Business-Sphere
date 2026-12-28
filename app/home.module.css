@@ -148,6 +148,19 @@
 .actions {
   gap: 26px;
 }
+.locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 10px 14px;
+  border-radius: 6px;
+  color: #484848;
+  background: #efefef;
+  white-space: nowrap;
+  cursor: not-allowed;
+}
 .actions button,
 .mobileOnly {
   display: none;

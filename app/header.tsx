@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   Menu,
+  LockKeyhole,
   X,
   Compass,
   ListOrdered,
@@ -63,7 +64,7 @@ export function Header({
   } = useStore();
   const registering = session && session.account !== "Admin" && !session.db.org;
   const showWorkspace =
-    current !== "Account access" &&
+    (current !== "Account access" || !!accountOrigin) &&
     current !== "Login" &&
     current !== "Register";
   const workspace = publicOnly
@@ -142,7 +143,16 @@ export function Header({
               {label}
             </a>
           ))}
-          {showWorkspace && (showStart || !!session) && (
+          {publicOnly && showStart && (
+            <a
+              className={s.mobileOnly}
+              href={accountOrigin + "/#Register"}
+              onClick={close}
+            >
+              Create Client ID
+            </a>
+          )}
+          {showWorkspace && ((!publicOnly && showStart) || !!session) && (
             <a className={s.mobileOnly} href={workspace} onClick={close}>
               {workspaceLabel}
             </a>
@@ -197,30 +207,38 @@ export function Header({
           </div>
         </nav>
         <div className={s.actions}>
-          {publicOnly && current === "Account access" && (
+          {publicOnly && !accountOrigin && current === "Account access" && (
+            <span
+              className={s.locked}
+              role="link"
+              aria-disabled="true"
+              aria-describedby="login-status"
+            >
+              <LockKeyhole size={15} aria-hidden="true" /> Sign in
+            </span>
+          )}
+          {publicOnly && showStart && (
             <a
-              className={s.black}
-              href="#Professional services"
+              className={s.desktop}
+              href={accountOrigin + "/#Register"}
               onClick={close}
             >
-              Services <ArrowUpRight size={17} />
+              Create Client ID
             </a>
           )}
           {showWorkspace && (
             <a
               href={workspace}
-              className={!session && !showStart ? s.black : s.desktop}
+              className={
+                publicOnly || (!session && !showStart) ? s.black : s.desktop
+              }
               onClick={close}
             >
               {workspaceLabel}
             </a>
           )}
-          {showStart && (
-            <a
-              className={s.black}
-              href={publicOnly ? accountOrigin + "/#Register" : "#Register"}
-              onClick={close}
-            >
+          {showStart && !publicOnly && (
+            <a className={s.black} href="#Register" onClick={close}>
               Create Client ID <ArrowUpRight size={17} />
             </a>
           )}
