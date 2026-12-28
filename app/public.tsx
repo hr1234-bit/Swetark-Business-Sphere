@@ -5,10 +5,13 @@ import { BackHome, Link, useStore, CopyValue } from "./ui";
 import RegistrationWizard from "./registration";
 import { Catalogue, Guide } from "./solutions";
 import SignIn from "./sign-in";
+import { publicOnly, sitePath } from "./site-mode";
 const info: Record<string, string[]> = {
   Privacy: [
     "Your information",
-    "BusinessSphere stores account details and business records for your organisation and authorised staff. Contact Swetark if you need help accessing or correcting your records.",
+    publicOnly
+      ? "The capacity planner and service filters run in your browser. This site does not collect sign-in details or save enquiries. Links to other websites open services with their own privacy policies."
+      : "BusinessSphere stores account details and business records for your organisation and authorised staff. Contact Swetark if you need help accessing or correcting your records.",
   ],
   Terms: [
     "Using BusinessSphere",
@@ -18,9 +21,7 @@ const info: Record<string, string[]> = {
 export const publicPages = [
   "Home",
   "Explore",
-  "Login",
-  "Forgot password",
-  "Register",
+  ...(publicOnly ? [] : ["Login", "Forgot password", "Register"]),
   "Membership",
   "Contact",
   "About",
@@ -107,10 +108,12 @@ export default function Public({
             <article className="card prose">
               <h2>{info[page][0]}</h2>
               <p>{info[page][1]}</p>
-              {page === "Privacy" && (
+              {!publicOnly && page === "Privacy" && (
                 <small>
                   Location lists use{" "}
-                  <a href="/locations/credits.txt">GeoNames data (CC BY 4.0)</a>
+                  <a href={sitePath + "/locations/credits.txt"}>
+                    GeoNames data (CC BY 4.0)
+                  </a>
                   . Your location is selected manually.
                 </small>
               )}
@@ -195,7 +198,11 @@ export default function Public({
                 finalised.
               </p>
               <Plans />
-              {session ? (
+              {publicOnly ? (
+                <Link primary to="Contact Us">
+                  Ask about membership
+                </Link>
+              ) : session ? (
                 <Link
                   primary
                   to={

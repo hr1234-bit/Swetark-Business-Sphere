@@ -1,7 +1,12 @@
 import "./globals.css";
+import { sitePath } from "./site-mode";
 export const metadata = {
   icons: {
-    icon: { url: "/sphere-rise.svg", type: "image/svg+xml", sizes: "any" },
+    icon: {
+      url: sitePath + "/sphere-rise.svg",
+      type: "image/svg+xml",
+      sizes: "any",
+    },
   },
   title: "Swetark BusinessSphere | Workforce Planning",
   description:

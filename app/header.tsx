@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useStore } from "./ui";
 import { Wordmark } from "./wordmark";
+import { publicOnly } from "./site-mode";
 import s from "./home.module.css";
 
 export const companyPages = ["About Us", "Vision", "CEO Message", "Contact Us"];
@@ -61,7 +62,8 @@ export function Header({
     access: { session },
   } = useStore();
   const registering = session && session.account !== "Admin" && !session.db.org;
-  const showWorkspace = current !== "Login" && current !== "Register";
+  const showWorkspace =
+    !publicOnly && current !== "Login" && current !== "Register";
   const workspace = registering
     ? "#Register"
     : briefId
@@ -75,6 +77,7 @@ export function Header({
       ? "Dashboard"
       : "Sign in";
   const showStart =
+    !publicOnly &&
     !session &&
     current !== "Login" &&
     current !== "Register" &&
@@ -188,6 +191,22 @@ export function Header({
           </div>
         </nav>
         <div className={s.actions}>
+          {publicOnly && (
+            <a
+              className={s.black}
+              href={
+                current === "Professional services"
+                  ? "#roles"
+                  : "#Professional services"
+              }
+              onClick={close}
+            >
+              {current === "Professional services"
+                ? "Role library"
+                : "Services"}{" "}
+              <ArrowUpRight size={17} />
+            </a>
+          )}
           {showWorkspace && (
             <a href={workspace} className={s.desktop}>
               {workspaceLabel}

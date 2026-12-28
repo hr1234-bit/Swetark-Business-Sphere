@@ -8,6 +8,7 @@ import {
   Headphones,
 } from "lucide-react";
 import { Form, useStore } from "./ui";
+import { publicOnly } from "./site-mode";
 import portrait from "./swetang-pandya-portrait.png";
 import team from "../public/swetark-team.png";
 import h from "./home.module.css";
@@ -266,26 +267,28 @@ function Contact() {
           </div>
         </div>
       </section>
-      <div className={h.wrap}>
-        <details className={s.draft}>
-          <summary>Save an enquiry in this workspace</summary>
-          <p>
-            This note goes to the local administrator inbox. To contact Swetark
-            directly, use the email links or the enquiry form above.
-          </p>
-          <Form
-            fields="*name:Contact name|*Email|*Notes:Your enquiry"
-            submit="Save enquiry"
-            onSave={(r) =>
-              save(
-                [{ ...r, kind: "Enquiry", org: "", status: "New" }],
-                "Enquiry saved locally",
-                "Home",
-              )
-            }
-          />
-        </details>
-      </div>
+      {!publicOnly && (
+        <div className={h.wrap}>
+          <details className={s.draft}>
+            <summary>Save an enquiry in this workspace</summary>
+            <p>
+              This note goes to the local administrator inbox. To contact
+              Swetark directly, use the email links or the enquiry form above.
+            </p>
+            <Form
+              fields="*name:Contact name|*Email|*Notes:Your enquiry"
+              submit="Save enquiry"
+              onSave={(r) =>
+                save(
+                  [{ ...r, kind: "Enquiry", org: "", status: "New" }],
+                  "Enquiry saved locally",
+                  "Home",
+                )
+              }
+            />
+          </details>
+        </div>
+      )}
     </>
   );
 }

@@ -1,11 +1,12 @@
 import Image from "next/image";
+import { sitePath } from "./site-mode";
 import styles from "./wordmark.module.css";
 
 export function Wordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className={compact ? styles.compact : styles.mark}>
       <Image
-        src="/sphere-rise.svg"
+        src={sitePath + "/sphere-rise.svg"}
         width={48}
         height={48}
         loading="eager"

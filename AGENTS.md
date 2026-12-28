@@ -2,6 +2,8 @@
 
 For requested BusinessSphere changes in this workspace, sync with `swetark-automation/Swetark-Business-Sphere`, test the changes, and push the reviewed project files to GitHub. Verify the remote commit and report any sync failure. Preserve unrelated changes. Never commit local credentials, client records or generated screenshots. Publishing the live website is separate from updating the repository.
 
+For approved public website updates, use `npm run publish:pages` after syncing main. Verify the live website at https://swetark-automation.github.io/Swetark-Business-Sphere/. Keep account and submission features off the GitHub Pages edition.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

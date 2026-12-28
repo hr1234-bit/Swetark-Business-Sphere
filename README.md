@@ -1,5 +1,11 @@
 # Swetark BusinessSphere
 
+[Open the public website](https://swetark-automation.github.io/Swetark-Business-Sphere/)
+
+The public edition provides company information, service catalogues, membership information, the role library and the capacity planner. Login, registration, workspace access and submissions remain in the separate Next.js application.
+
+Run `npm run build:pages` and `npm run test:pages` for a local check. After syncing main, `npm run publish:pages` builds, tests and updates the dedicated `gh-pages` branch with the public export. GitHub Pages serves the root of that branch.
+
 ## Hosted setup
 
 The repository includes a Next.js server and Supabase migrations. Keep the local and hosted environments separate. GitHub contains the source code. A website deployment needs an authorised Next.js host.

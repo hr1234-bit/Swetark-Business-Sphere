@@ -1,4 +1,5 @@
 import { Overview } from "./solutions";
+import { publicOnly } from "./site-mode";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -87,8 +88,12 @@ function RoleLibrary({
                 </div>
               ))}
             </dl>
-            <a href={"#Login/" + role.slug} className={s.black}>
-              Use this brief <ArrowUpRight size={17} />
+            <a
+              href={publicOnly ? "#capacity" : "#Login/" + role.slug}
+              className={s.black}
+            >
+              {publicOnly ? "Plan team size" : "Use this brief"}{" "}
+              <ArrowUpRight size={17} />
             </a>
           </article>
         </div>
@@ -163,9 +168,14 @@ function Capacity({ plan, update }: PlanningProps) {
                   {extra > 0 ? (
                     <a
                       className={s.black}
-                      href={"#Login/seasonal-" + base + "-" + peak}
+                      href={
+                        publicOnly
+                          ? "#Contact Us"
+                          : "#Login/seasonal-" + base + "-" + peak
+                      }
                     >
-                      Plan seasonal cover <ArrowRight size={17} />
+                      {publicOnly ? "Discuss staffing" : "Plan seasonal cover"}{" "}
+                      <ArrowRight size={17} />
                     </a>
                   ) : (
                     <p>Your usual team already covers that headcount.</p>
@@ -184,7 +194,7 @@ function Capacity({ plan, update }: PlanningProps) {
 const questions = [
   [
     "Can I hire directly instead of setting up a chair?",
-    "Yes. Choose full-time or part-time in a new requirement. Add the skills, location and start date, then specify how you want the person to work.",
+    "Yes. For a full-time or part-time hire, describe the skills, location, start date and working arrangement you need.",
   ],
   [
     "Can several people share one responsibility?",
@@ -196,7 +206,9 @@ const questions = [
   ],
   [
     "What happens when I use a brief?",
-    "Sign in with your Client ID. The brief opens as an editable requirement. You can save a draft before submitting it for internal review. Submitting a brief does not send hiring messages.",
+    publicOnly
+      ? "Use the brief to identify responsibilities, deliverables and handover needs. Contact Swetark to discuss the role and your staffing estimate."
+      : "Sign in with your Client ID. The brief opens as an editable requirement. You can save a draft before submitting it for internal review. Submitting a brief does not send hiring messages.",
   ],
 ];
 export function usePlanning() {
@@ -318,8 +330,12 @@ export function Footer({ current }: { current?: string }) {
               ))}
           </div>
           <div>
-            <strong>Workspace</strong>
-            <a href="#Login">Open workspace</a>
+            <strong>{publicOnly ? "Information" : "Workspace"}</strong>
+            {publicOnly ? (
+              <a href="#How it works">How it works</a>
+            ) : (
+              <a href="#Login">Open workspace</a>
+            )}
             <a href="#questions">Questions</a>
           </div>
           <div>

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import { orbit } from "./orbit";
+import { sitePath } from "./site-mode";
 import s from "./intro.module.css";
 
 export default function Intro() {
@@ -77,7 +78,10 @@ export default function Intro() {
         <div className={s.motion} aria-hidden="true">
           <div className={s.globe}>
             <canvas ref={canvas} />
-            <div className={s.symbol} />
+            <div
+              className={s.symbol}
+              style={{ maskImage: "url(" + sitePath + "/sphere-rise.svg)" }}
+            />
           </div>
           <div className={s.title}>
             <div className={s.company}>Swetark</div>

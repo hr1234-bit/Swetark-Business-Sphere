@@ -1,4 +1,5 @@
 import { emailError } from "./email";
+import { publicOnly } from "./site-mode";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { DB, Row } from "./model";
@@ -38,7 +39,9 @@ const endpoint = "/api/session";
 const channel = "businesssphere-access";
 
 export function useSession() {
-  const [session, setSession] = useState<Grant | null>();
+  const [session, setSession] = useState<Grant | null | undefined>(
+    publicOnly ? null : undefined,
+  );
   const [recovery, setRecovery] = useState("");
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
@@ -61,6 +64,7 @@ export function useSession() {
     }
   }, []);
   useEffect(() => {
+    if (publicOnly) return;
     void Promise.resolve().then(refresh);
     const sync = () => {
       if (!document.hidden) void refresh();

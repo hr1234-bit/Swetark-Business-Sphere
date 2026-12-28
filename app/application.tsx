@@ -32,6 +32,7 @@ import { useSession } from "./session";
 import { active, DB, Row, seed, split } from "./model";
 import { BackHome, Brand, Context, Link, Title, useStore } from "./ui";
 import Intro from "./intro";
+import { publicOnly } from "./site-mode";
 import { companyPages } from "./header";
 import { usePlanning } from "./home";
 import Public, { publicPages } from "./public";
@@ -52,7 +53,14 @@ function openView(to: string, key: string) {
 }
 function route() {
   try {
-    return location.hash.slice(1).split("/").map(decodeURIComponent);
+    const parts = location.hash.slice(1).split("/").map(decodeURIComponent);
+    if (
+      publicOnly &&
+      !publicPages.includes(parts[0]) &&
+      !["roles", "capacity", "questions", "contact"].includes(parts[0])
+    )
+      return ["Home"];
+    return parts;
   } catch {
     return ["Home"];
   }
@@ -132,7 +140,7 @@ export default function Application({
     }
   }, [message, error]);
   useEffect(() => {
-    if (session !== null) return;
+    if (publicOnly || session !== null) return;
     const controller = new AbortController();
     fetch("/api/session?catalogue", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))

@@ -75,7 +75,9 @@
   margin: auto;
   width: 22%;
   height: 22%;
-  mask: url("/sphere-rise.svg") center/contain no-repeat;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
   background: linear-gradient(
     110deg,
     #a7a7a7 0%,

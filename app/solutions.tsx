@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowRight, ArrowUpRight, Search } from "lucide-react";
 import { groups, type Row } from "./model";
 import { useStore, BackHome } from "./ui";
+import { publicOnly } from "./site-mode";
 import h from "./home.module.css";
 import s from "./solutions.module.css";
 
@@ -107,7 +108,9 @@ export function Overview({
 const process = [
   [
     "Describe your organisation",
-    "Create an ID and complete your profile. Record your departments, current team and the business challenges you want to address.",
+    publicOnly
+      ? "Describe your departments, current team and the business challenges you want to address."
+      : "Create an ID and complete your profile. Record your departments, current team and the business challenges you want to address.",
   ],
   [
     "Define the work",
@@ -115,7 +118,7 @@ const process = [
   ],
   [
     "Review the options",
-    "Submit the requirement for review. Your team can compare recommendations, record its choice and agree who will cover the work.",
+    "Review the requirement with Swetark. Your team can compare recommendations and agree who will cover the work.",
   ],
   [
     "Track results",
@@ -196,7 +199,7 @@ export function Catalogue() {
         {growth
           ? "Explore ways to review business health, prepare for investment or enter a new market."
           : "Browse hiring, managed roles, business reviews and expansion services."}{" "}
-        Requests are reviewed before any work is agreed.
+        {!publicOnly && "Requests are reviewed before any work is agreed."}
       </p>
       {challenge && (
         <div className={s.selection}>
@@ -255,7 +258,7 @@ export function Catalogue() {
               <ul>
                 {options.map((item) => (
                   <li key={item.id}>
-                    {admin ? (
+                    {admin || publicOnly ? (
                       <span>{item.name}</span>
                     ) : (
                       <a
@@ -280,7 +283,7 @@ export function Catalogue() {
           ) : null;
         })}
       </div>
-      {!admin && !!entries.length && (
+      {!publicOnly && !admin && !!entries.length && (
         <p>
           {session
             ? "Select a service to prepare a request in your workspace."
