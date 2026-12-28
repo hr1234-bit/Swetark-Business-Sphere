@@ -1,0 +1,12 @@
+﻿node_modules/
+.next/
+*.tsbuildinfo
+.env*
+!.env.example
+tests/*.png
+.sphere-clients/
+.local-tools/
+out/
+.pages-build/
+*.log
+

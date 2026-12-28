@@ -1,0 +1,52 @@
+.mark,
+.compact {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 0.4em;
+  line-height: 1;
+  font-family: Outfit, sans-serif;
+  font-weight: 650;
+  letter-spacing: -0.047em;
+  text-align: left;
+}
+.mark {
+  --symbol-filter: invert(1);
+  font-size: clamp(24px, 4vw, 43px);
+  color: #ffffff;
+}
+.compact {
+  font-size: 20px;
+  color: var(--wordmark-color, #000);
+}
+.mark img,
+.compact img {
+  color-scheme: light;
+  filter: var(--symbol-filter, none);
+  height: 2em;
+  width: 2em;
+  object-fit: contain;
+  flex: none;
+}
+.name {
+  white-space: nowrap;
+}
+.name b {
+  display: block;
+  font-size: 0.76em;
+  letter-spacing: 0.22em;
+  font-weight: 650;
+  margin-bottom: 0.12em;
+  line-height: 1;
+}
+.name > span {
+  font-weight: 450;
+}
+@media (max-width: 540px) {
+  .mark {
+    font-size: 7.6vw;
+  }
+  .compact {
+    font-size: 17px;
+  }
+}

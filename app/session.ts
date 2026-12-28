@@ -1,0 +1,207 @@
+import { emailError } from "./email";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import type { DB, Row } from "./model";
+import type { Registration } from "./registration-data";
+export type Account = "Client" | "Admin";
+type Issued = { loginId: string; password: string; account: Account };
+export async function recoveryRequest(payload: Record<string, string>) {
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok)
+    throw Error(
+      res.status === 429
+        ? "Try again in a minute."
+        : "Check your ID, code or password and try again.",
+    );
+  return (await res.json()) as { code?: string; account?: Account };
+}
+type Grant = {
+  registration?: Registration;
+  email?: string;
+  readActivity?: string[];
+  account: Account;
+  loginId: string;
+  superAdmin: boolean;
+  member: boolean;
+  db: DB;
+  rev: number;
+  staff?: { id: string; disabled: boolean }[];
+  expires: number;
+  nav: string[][];
+};
+const endpoint = "/api/session";
+const channel = "businesssphere-access";
+
+export function useSession() {
+  const [session, setSession] = useState<Grant | null>();
+  const [recovery, setRecovery] = useState("");
+  const [notice, setNotice] = useState("");
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const version = useRef(0);
+  const refresh = useCallback(async () => {
+    const current = ++version.current;
+    try {
+      const response = await fetch(endpoint, { cache: "no-store" });
+      if (!response.ok) throw Error();
+      const data: Grant | null = await response.json();
+      if (current === version.current) {
+        setSession(data);
+        setRecovery((prev) =>
+          prev.startsWith(data?.loginId + " ") ? prev : "",
+        );
+      }
+    } catch {
+      if (current === version.current) setSession(null);
+    }
+  }, []);
+  useEffect(() => {
+    void Promise.resolve().then(refresh);
+    const sync = () => {
+      if (!document.hidden) void refresh();
+    };
+    const messages =
+      typeof BroadcastChannel === "undefined"
+        ? null
+        : new BroadcastChannel(channel);
+    if (messages) messages.onmessage = refresh;
+    window.addEventListener("pageshow", sync);
+    window.addEventListener("hashchange", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      messages?.close();
+      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("hashchange", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [refresh]);
+  useEffect(() => {
+    if (!session) return;
+    const timeout = window.setTimeout(
+      () => {
+        setSession(null);
+        setNotice("Your session expired. Sign in again.");
+      },
+      Math.max(0, session.expires - Date.now()),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [session]);
+
+  function update(data: Grant | null) {
+    ++version.current;
+    setSession(data);
+    setRecovery("");
+    setNotice("");
+    if (typeof BroadcastChannel !== "undefined") {
+      const messages = new BroadcastChannel(channel);
+      messages.postMessage("refresh");
+      messages.close();
+    }
+  }
+  async function authenticate(
+    credentials:
+      | { loginId: string; password: string; expectedAccount: Account }
+      | {
+          action: "createClient";
+          password: string;
+          email: string;
+        },
+  ) {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(credentials),
+    });
+    if (!response.ok) {
+      if (response.status === 429)
+        throw Error("Too many attempts. Try again in a minute.");
+      if ("action" in credentials && response.status === 422)
+        throw Error(emailError);
+      if ("action" in credentials)
+        throw Error(
+          response.status === 400
+            ? "Use at least 10 characters for your password."
+            : "Could not create an ID. Please try again.",
+        );
+      if (response.status === 401 || response.status === 400)
+        throw Error("Incorrect ID or password.");
+      if (response.status === 403)
+        throw Error(
+          credentials.expectedAccount === "Admin"
+            ? "Use an Admin ID to continue."
+            : "Use a Client ID to continue.",
+        );
+      throw Error("Sign-in is unavailable. Please try again.");
+    }
+    const { recovery, ...data } = (await response.json()) as Grant & {
+      recovery?: string;
+    };
+    update(data);
+    if (recovery) setRecovery(data.loginId + " " + recovery);
+    return data;
+  }
+  async function commit(
+    change:
+      | { rows: Row[] }
+      | { action: "markRead"; ids: string[] }
+      | { action: string; member?: string; target?: string }
+      | { action: "registration"; registration: Registration; finish: boolean },
+  ) {
+    if (busy.current) throw Error("A change is being saved. Please try again.");
+    busy.current = true;
+    setSaving(true);
+    try {
+      const res = await fetch(endpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...change,
+          loginId: session?.loginId,
+          rev: session?.rev,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        await refresh();
+        throw Error(
+          result?.error || "Unable to save. Check your access and try again.",
+        );
+      }
+      update(result.grant);
+      return result.issued as Issued | undefined;
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+  async function signOut() {
+    try {
+      const response = await fetch(endpoint, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!response.ok) throw Error();
+      update(null);
+      window.location.hash = "Login";
+    } catch {
+      setNotice("Sign-out failed. Check your connection and try again.");
+    }
+  }
+  return {
+    session,
+    authenticate,
+    refresh,
+    signOut,
+    notice,
+    saving,
+    commit,
+    recovery: recovery.startsWith(session?.loginId + " ")
+      ? recovery.split(" ")[1]
+      : "",
+  };
+}
+export type Access = ReturnType<typeof useSession>;

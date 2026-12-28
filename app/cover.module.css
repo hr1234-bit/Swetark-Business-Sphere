@@ -1,0 +1,111 @@
+.screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  background: #101010;
+}
+.page {
+  min-height: 100%;
+  --gutter: clamp(28px, 7.6vw, 170px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  padding-inline: var(--gutter);
+  color: #fff;
+  background: #0d0d0d;
+}
+.photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.photo img {
+  object-fit: cover;
+  object-position: 70% center;
+  filter: grayscale(1);
+}
+.photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #050505a8,
+    #080808ce 37%,
+    #080808a8 49%,
+    #08080800 73%
+  );
+}
+.copy {
+  align-self: center;
+  padding: 36px 0 8svh;
+}
+.copy > div {
+  color: #cecece;
+}
+.copy h1 {
+  font:
+    530 clamp(56px, 6.7vw, 138px)/1.04 Outfit,
+    sans-serif;
+  letter-spacing: -0.055em;
+  margin: clamp(20px, 3.2vh, 34px) 0;
+}
+.copy em {
+  font:
+    italic 400 1.03em/1.1 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.055em;
+}
+.copy p {
+  max-width: min(40vw, 46ch);
+  color: #ededed;
+  font-size: clamp(16px, 1.32vw, 22px);
+  line-height: 1.6;
+  margin: 0;
+  text-wrap: pretty;
+}
+@media (max-aspect-ratio: 6/5) {
+  .page {
+    grid-template-rows: auto 1fr;
+  }
+  .photo {
+    position: relative;
+    grid-row: 2;
+    min-height: min(30svh, 64vw);
+    margin: 0 calc(-1 * var(--gutter));
+  }
+  .photo img {
+    object-position: 96% center;
+  }
+  .photo::after {
+    background: linear-gradient(#0d0d0d, #0d0d0da8 12%, transparent 43%);
+  }
+  .copy {
+    padding: clamp(28px, 6svh, 78px) 0 20px;
+  }
+  .copy h1 {
+    font-size: min(12.25vw, 9.4svh);
+    margin: 20px 0;
+  }
+  .copy p {
+    max-width: 47ch;
+    font-size: clamp(15px, 2.3vw, 20px);
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .copy {
+    padding: 18px 0 2vh;
+  }
+  .copy h1 {
+    font-size: min(7vw, 11vh);
+    margin: 12px 0;
+  }
+  .copy p {
+    max-width: min(52vw, 46ch);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}

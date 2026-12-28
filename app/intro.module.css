@@ -1,0 +1,246 @@
+/* A short pre-hydration cover prevents a flash of the page before the
+   dialog opens. It expires independently if JavaScript cannot start. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .entry:not([data-done]):not(:has([open]))::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: #050505;
+    z-index: 100;
+    pointer-events: none;
+    animation: release 0s 2s forwards;
+  }
+}
+@keyframes release {
+  to {
+    visibility: hidden;
+  }
+}
+:global(html):has(.intro[open]) {
+  overflow: hidden;
+  padding-inline-end: var(--intro-gutter);
+}
+.entry[data-done] {
+  display: none;
+}
+.intro {
+  --unit: min(100vw, 91vh, 890px);
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  margin: 0;
+  border: none;
+  padding: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse 53% 62% at 50% 40%,
+    #222 0%,
+    #101010 44%,
+    #050505 90%
+  );
+  color: white;
+}
+.intro::backdrop {
+  background: transparent;
+}
+.intro[open] {
+  animation: curtain 760ms 2530ms cubic-bezier(0.75, 0, 0.18, 1) both;
+}
+.motion {
+  position: absolute;
+  inset: 0;
+  animation: depart 540ms 2340ms cubic-bezier(0.7, 0, 0.5, 1) forwards;
+}
+.globe {
+  width: var(--unit);
+  height: var(--unit);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  animation: settle 1150ms 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.globe canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: dim 1100ms 980ms ease-out forwards;
+}
+.symbol {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22%;
+  height: 22%;
+  mask: url("/sphere-rise.svg") center/contain no-repeat;
+  background: linear-gradient(
+    110deg,
+    #a7a7a7 0%,
+    #fff 32%,
+    #aaa 42%,
+    #fff 53%,
+    #f9f9f9 68%,
+    #b5b5b5 100%
+  );
+  background-size: 280% 100%;
+  animation:
+    emerge 910ms 180ms cubic-bezier(0.2, 0.74, 0.18, 1) both,
+    glint 1400ms 640ms ease-in-out both;
+}
+.title {
+  position: absolute;
+  top: calc(50% + var(--unit) * 0.098);
+  left: 0;
+  width: 100%;
+  text-align: center;
+  line-height: 1.12;
+}
+.company {
+  font:
+    600 clamp(11px, 1.2vw, 16px)/1.3 Outfit,
+    sans-serif;
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  text-transform: uppercase;
+  color: #ddd;
+  animation: track 950ms 900ms cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+.product {
+  overflow: hidden;
+  font:
+    600 clamp(30px, min(10vw, 8vh), 76px)/1.2 Outfit,
+    sans-serif;
+  letter-spacing: -0.045em;
+  padding-bottom: 0.08em;
+}
+.product span {
+  display: inline-block;
+  animation: lift 820ms 1040ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.product span + span {
+  font-weight: 330;
+  color: #e3e3e3;
+  animation-delay: 1150ms;
+}
+.skip {
+  position: absolute;
+  right: clamp(18px, 3.6vw, 64px);
+  bottom: max(22px, env(safe-area-inset-bottom), 4vh);
+  color: #ddd;
+  border: 0;
+  background: none;
+  letter-spacing: 0.035em;
+  font:
+    450 14px Outfit,
+    sans-serif;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 100px;
+  animation: fade 300ms 2310ms forwards;
+}
+.skip:hover {
+  color: white;
+  background: #ffffff12;
+}
+.skip:focus-visible {
+  box-shadow: none;
+  outline: 1px solid #888;
+  outline-offset: 0;
+}
+.skip svg {
+  transition: transform 0.2s;
+}
+.skip:hover svg {
+  transform: translateX(4px);
+}
+@keyframes settle {
+  from {
+    transform: scale(1.12);
+  }
+  to {
+    transform: translateY(-11%) scale(0.74);
+  }
+}
+@keyframes dim {
+  to {
+    opacity: 0.55;
+  }
+}
+@keyframes emerge {
+  from {
+    opacity: 0;
+    clip-path: inset(100% 0 0 0);
+    transform: translateY(5%) scale(0.85);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+  }
+}
+@keyframes glint {
+  from {
+    background-position: 100% center;
+  }
+  to {
+    background-position: 0% center;
+  }
+}
+@keyframes track {
+  from {
+    opacity: 0;
+    letter-spacing: 0.9em;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(110%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes depart {
+  to {
+    opacity: 0;
+    transform: translateY(-5%) scale(0.96);
+  }
+}
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes curtain {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-101%);
+  }
+}
+@media (max-width: 600px) {
+  .intro {
+    --unit: min(124vw, 86vh);
+    background: radial-gradient(ellipse 76% 50% at 50% 45%, #202020, #050505);
+  }
+  .title {
+    top: calc(50% + var(--unit) * 0.102);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry {
+    display: none;
+  }
+}

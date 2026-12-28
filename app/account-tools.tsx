@@ -1,0 +1,229 @@
+import { useState } from "react";
+import { useStore, CopyValue } from "./ui";
+import { recoveryRequest } from "./session";
+
+export function IssueAccess({
+  member,
+  existing,
+}: {
+  member: string;
+  existing?: boolean;
+}) {
+  const { access } = useStore();
+  const [issued, set] = useState<{
+    loginId: string;
+    password: string;
+    account: string;
+  }>();
+  const [error, warn] = useState("");
+  const [busy, wait] = useState(false);
+  if (existing && !issued) return null;
+  return (
+    <div>
+      {!issued ? (
+        <button
+          disabled={busy}
+          onClick={async () => {
+            wait(true);
+            try {
+              set(await access.commit({ action: "provision", member }));
+            } catch {
+              warn(
+                "Could not issue access. Check that this member is active and refresh the page.",
+              );
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          {member === "staff" ? "Create staff login" : "Issue login"}
+        </button>
+      ) : (
+        <div className="clientIdentity">
+          <strong>
+            {issued.account} ID · {issued.loginId}
+          </strong>
+          <p>
+            Initial password · <code>{issued.password}</code>
+          </p>
+          <small>
+            Save these now and share them privately. The password is displayed
+            only here.
+          </small>
+        </div>
+      )}
+      {error && <p aria-live="polite">{error}</p>}
+    </div>
+  );
+}
+
+export function AccountTools() {
+  const { access } = useStore();
+  const [code, setCode] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, wait] = useState(false);
+  const session = access.session;
+  if (!session) return null;
+  return (
+    <>
+      <div className="card">
+        <h3>Change password</h3>
+        <p>
+          Use at least 10 characters and leave your ID out. Changing a password
+          signs out other sessions and clears the previous recovery code.
+        </p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const el = e.currentTarget;
+            const form = new FormData(el);
+            const next = String(form.get("next"));
+            setStatus("");
+            if (next !== form.get("repeat")) {
+              setStatus("Passwords do not match.");
+              return;
+            }
+            wait(true);
+            try {
+              await recoveryRequest({
+                action: "changePassword",
+                loginId: session.loginId,
+                password: String(form.get("old")),
+                next,
+              });
+              el.reset();
+              setCode("");
+              await access.refresh();
+              setStatus(
+                "Password updated. Generate a new recovery code below.",
+              );
+            } catch {
+              setStatus(
+                "Check your current password and choose a different password without your ID.",
+              );
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          <div className="grid3">
+            <label>
+              Existing password
+              <input
+                name="old"
+                type="password"
+                required
+                autoComplete="current-password"
+                maxLength={256}
+              />
+            </label>
+            <label>
+              New password
+              <input
+                name="next"
+                type="password"
+                required
+                autoComplete="new-password"
+                minLength={10}
+                maxLength={256}
+              />
+            </label>
+            <label>
+              Confirm password
+              <input
+                type="password"
+                name="repeat"
+                autoComplete="new-password"
+                required
+                maxLength={256}
+              />
+            </label>
+          </div>
+          <button disabled={busy}>Change password</button>
+        </form>
+        <p aria-live="polite">{status}</p>
+      </div>
+      <div className="card">
+        <h3>Password recovery</h3>
+        <p>
+          Save a one-time code privately. Use it with Forgot password to choose
+          a new password. Generating another code invalidates the previous one.
+        </p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            wait(true);
+            setCode("");
+            setStatus("");
+            try {
+              const result = await recoveryRequest({
+                action: "recoveryCode",
+                loginId: session.loginId,
+                password: String(new FormData(form).get("current")),
+              });
+              setCode(result.code || "");
+              await access.refresh();
+              form.reset();
+            } catch {
+              setStatus(
+                "Could not create the code. Check your current password and try again.",
+              );
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          <label>
+            Current password
+            <input
+              type="password"
+              name="current"
+              autoComplete="current-password"
+              required
+              maxLength={256}
+            />
+          </label>
+          <button disabled={busy}>Generate recovery code</button>
+        </form>
+        {code && (
+          <p>
+            Save this code now ·{" "}
+            <strong className="recoveryCode">{code}</strong>
+            <CopyValue label="recovery code" value={code} />
+          </p>
+        )}
+        {status.includes("code.") && <p aria-live="polite">{status}</p>}
+      </div>
+      {session.superAdmin && (
+        <div className="card">
+          <h3>Administrator access</h3>
+          <p>
+            Staff can manage operations. Only the super administrator can issue
+            staff access, reset records and manage platform settings.
+          </p>
+          <IssueAccess member="staff" />
+          {session.staff?.map((user) => (
+            <div key={user.id} className="record spread">
+              {user.id}
+              <button
+                onClick={async () => {
+                  try {
+                    await access.commit({
+                      action: "toggleStaff",
+                      target: user.id,
+                    });
+                  } catch {
+                    setStatus("Could not update access.");
+                  }
+                }}
+              >
+                {user.disabled ? "Enable" : "Disable"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

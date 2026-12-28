@@ -1,0 +1,3 @@
+Location names from GeoNames (https://www.geonames.org/), licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Source: https://download.geonames.org/export/dump/ (countryInfo, admin1CodesASCII, cities1000).
+Adapted for BusinessSphere by grouping and deduplicating names, omitting retired country codes and using ASCII spellings for Indian cities. Locations without listed subdivisions use the country or territory name. Coverage is not exhaustive.

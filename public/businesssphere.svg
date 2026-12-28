@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <title>Swetark BusinessSphere</title>
+  <circle cx="50" cy="50" r="46" fill="#000"/>
+  <path d="M7 36A46 46 0 0 1 82 17C61 13 29 15 7 36Z" fill="#fff"/>
+  <path d="M90 27C70 19 43 24 33 35C21 49 57 43 69 48C92 57 72 82 34 93A46 46 0 0 1 12 76C38 83 70 69 64 62C57 55 15 68 14 48C13 28 54 11 85 21Z" fill="#fff"/>
+  <path d="M49 96C84 85 95 63 80 50C97 57 96 68 87 79A46 46 0 0 1 49 96Z" fill="#fff"/>
+  <path d="M5 59C12 72 36 72 52 65C37 79 9 79 5 59ZM95 42C86 31 65 31 49 38C61 26 90 23 95 42Z" fill="#fff"/>
+</svg>

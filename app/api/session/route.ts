@@ -1,0 +1,525 @@
+import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { seed } from "../../model";
+import {
+  type Identity,
+  type State,
+  load,
+  scope,
+  valid,
+  isTeamMember,
+  persist,
+  log,
+  organisation,
+  save,
+  saveRegistration,
+  directory,
+  InputError,
+} from "./workspace";
+import { join } from "node:path";
+import { NextRequest, NextResponse } from "next/server";
+import { normalizeEmail, emailError } from "../../email";
+
+const menus = {
+  Client: [
+    ["Dashboard", "Notifications"],
+    [
+      "New requirement",
+      "Requirements",
+      "Recommendations",
+      "START referrals",
+      "Engagements",
+    ],
+    [
+      "Profile",
+      "Know Your Business",
+      "Departments",
+      "Chairs",
+      "Team",
+      "Membership details",
+    ],
+    [
+      "Business health",
+      "Monthly reports",
+      "SWOT",
+      "Growth opportunities",
+      "Service requests",
+    ],
+    ["Settings"],
+  ],
+  Admin: [
+    ["Dashboard", "Analytics", "Inbox"],
+    [
+      "Requirements",
+      "Candidates",
+      "Matching",
+      "START referrals",
+      "Engagements",
+    ],
+    ["Organisations", "Verification", "Memberships", "Chair catalogue"],
+    ["Service catalogue", "Service requests", "Monthly reports", "SWOT"],
+    ["Settings", "Audit log"],
+  ],
+};
+type Session = Identity & { expires: number };
+const cookie = "sphere_session";
+const ttl = 8 * 60 * 60;
+const sessions = new Map<string, Session>();
+const attempts = new Map<string, number[]>();
+
+function limited(key: string, limit: number) {
+  const now = Date.now();
+  for (const [id, times] of attempts) {
+    if (times[times.length - 1] <= now - 60000) attempts.delete(id);
+  }
+  const recent = (attempts.get(key) ?? []).filter((time) => time > now - 60000);
+  if (recent.length >= limit) return true;
+  attempts.set(key, [...recent, now]);
+  return false;
+}
+
+function derive(password: string, salt: Buffer) {
+  return new Promise<Buffer>((resolve, reject) => {
+    scrypt(
+      password,
+      salt,
+      64,
+      { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 },
+      (error, key) => (error ? reject(error) : resolve(key)),
+    );
+  });
+}
+
+function reply(data: unknown, status = 200) {
+  return NextResponse.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+function mutateAllowed(req: NextRequest) {
+  const origin = req.headers.get("origin");
+  return (
+    req.headers.get("content-type") === "application/json" &&
+    !!origin &&
+    (origin === "https://" + req.headers.get("host") ||
+      origin === "http://" + req.headers.get("host"))
+  );
+}
+function token(req: NextRequest) {
+  return req.cookies.get(cookie)?.value || "";
+}
+function setToken(req: NextRequest, response: NextResponse, value: string) {
+  response.cookies.set(cookie, value, {
+    httpOnly: true,
+    secure:
+      req.nextUrl.protocol === "https:" ||
+      req.headers.get("x-forwarded-proto") === "https",
+    sameSite: "lax",
+    path: "/",
+    maxAge: value ? ttl : 0,
+  });
+  return response;
+}
+
+function current(req: NextRequest, state: State) {
+  const id = token(req),
+    s = sessions.get(id);
+  if (s && s.expires > Date.now() && valid(state, s)) return s;
+  sessions.delete(id);
+}
+function view(state: State, s?: Session) {
+  if (!s) return null;
+  const member = isTeamMember(state, s);
+  const nav =
+    s.account === "Admin"
+      ? menus.Admin
+      : menus.Client.map((group) =>
+          group.filter((n) => !member || !["Team", "Profile"].includes(n)),
+        );
+  const staff = s.superAdmin
+    ? Object.entries(state.users)
+        .filter(([id, u]) => id.startsWith("STAFF-") && u.account === "Admin")
+        .map(([id, u]) => ({ id, disabled: !!u.disabled }))
+    : undefined;
+  const db = scope(state, s);
+  const user = state.users[s.loginId];
+  const registration =
+    !db.org && s.account !== "Admin"
+      ? state.registrations?.[s.loginId]
+      : undefined;
+  return {
+    ...s,
+    nav,
+    member,
+    staff,
+    db,
+    readActivity: state.readActivity?.[s.loginId] ?? [],
+    email: db.org ? undefined : (user?.email ?? user?.gmail),
+    registration,
+    rev: state.rev,
+  };
+}
+export function GET(req: NextRequest) {
+  const state = load();
+  if (req.nextUrl.searchParams.has("catalogue")) return reply(scope(state));
+  return reply(view(state, current(req, state)));
+}
+function openSession(
+  req: NextRequest,
+  state: State,
+  user: Identity,
+  recovery?: string,
+) {
+  const now = Date.now();
+  for (const [id, s] of sessions) if (s.expires <= now) sessions.delete(id);
+  sessions.delete(token(req));
+  const id = randomBytes(32).toString("base64url");
+  const session = { ...user, expires: now + ttl * 1000 };
+  sessions.set(id, session);
+  return setToken(req, reply({ ...view(state, session), recovery }), id);
+}
+function lookup(state: State, id: string) {
+  const fixed = [
+    [process.env.SPHERE_ADMIN_ID, process.env.SPHERE_ADMIN_HASH, "Admin"],
+    [process.env.SPHERE_SUPER_ID, process.env.SPHERE_SUPER_HASH, "Admin"],
+    [process.env.SPHERE_CLIENT_ID, process.env.SPHERE_CLIENT_HASH, "Client"],
+  ] as const;
+  const record = fixed.find(
+    ([name]) => name && id === name.trim().toUpperCase(),
+  );
+  const user = Object.hasOwn(state.users, id) ? state.users[id] : undefined;
+  const account = record?.[2] || user?.account;
+  if (account === "Client" || account === "Admin")
+    return {
+      account,
+      hash: user?.hash || record?.[1],
+      superAdmin: id === process.env.SPHERE_SUPER_ID?.toUpperCase(),
+    };
+  if (/^SBS-[0-9]{8}$/.test(id)) {
+    try {
+      return {
+        account: "Client" as const,
+        hash: readFileSync(join(directory, id + ".hash"), "utf8"),
+        superAdmin: false,
+      };
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    }
+  }
+}
+async function hashed(value: string) {
+  const salt = randomBytes(16);
+  return (
+    salt.toString("hex") + ":" + (await derive(value, salt)).toString("hex")
+  );
+}
+async function matches(value: string, hash?: string) {
+  const [salt, key] = (hash || "").split(":");
+  const computed = await derive(
+    value,
+    Buffer.from(salt || "00".repeat(16), "hex"),
+  );
+  return (
+    !!key &&
+    key.length === 128 &&
+    timingSafeEqual(computed, Buffer.from(key, "hex"))
+  );
+}
+function issue(state: State) {
+  let id: string;
+  do {
+    id = "SBS-" + randomInt(10000000, 100000000);
+  } while (lookup(state, id));
+  return id;
+}
+function revoke(id: string) {
+  for (const [k, v] of sessions) if (v.loginId === id) sessions.delete(k);
+}
+export async function POST(req: NextRequest) {
+  if (!mutateAllowed(req)) return reply(null, 403);
+  if (Number(req.headers.get("content-length")) > 4096) return reply(null, 413);
+  const body = await req.json().catch(() => null);
+  if (
+    typeof body?.password !== "string" ||
+    !body.password ||
+    body.password.length > 256
+  )
+    return reply(null, 400);
+  const password: string = body.password;
+  if (
+    body.action !== undefined &&
+    !["createClient", "recover", "changePassword", "recoveryCode"].includes(
+      body.action,
+    )
+  )
+    return reply(null, 400);
+  if (body.action === "createClient") {
+    if (password.trim().length < 10) return reply(null, 400);
+    const email = normalizeEmail(body.email);
+    if (!email) return reply({ error: emailError }, 422);
+    if (limited("signup", 8)) return reply(null, 429);
+    const account = "Client";
+    const code = randomBytes(18).toString("base64url");
+    const hash = await hashed(password),
+      recovery = await hashed(code);
+    const state = load(),
+      loginId = issue(state);
+    state.users[loginId] = { account, hash, recovery, email };
+    persist(state);
+    return openSession(
+      req,
+      state,
+      { account, loginId, superAdmin: false },
+      code,
+    );
+  }
+  if (
+    typeof body.loginId !== "string" ||
+    !body.loginId.trim() ||
+    body.loginId.length > 64
+  )
+    return reply(null, 400);
+  const loginId = body.loginId.trim().toUpperCase();
+  const before = load(),
+    record = lookup(before, loginId);
+  const key = record ? "login:" + loginId : "unknown";
+  if (limited(key, 8)) return reply(null, 429);
+  if (body.action === "recover") {
+    if (
+      password.trim().length < 10 ||
+      password.toUpperCase().includes(loginId) ||
+      typeof body.code !== "string"
+    )
+      return reply(null, 400);
+    const recovery = before.users[loginId]?.recovery;
+    if (!(await matches(body.code.trim(), recovery)) || !record || !recovery)
+      return reply(null, 401);
+    const hash = await hashed(password);
+    const state = load(),
+      u = state.users[loginId];
+    if (u?.recovery !== recovery) return reply(null, 401);
+    u.hash = hash;
+    delete u.recovery;
+    persist(state);
+    revoke(loginId);
+    return reply({ account: record.account });
+  }
+  if (!(await matches(password, record?.hash)) || !record)
+    return reply(null, 401);
+  const state = load();
+  const identity = {
+    loginId,
+    account: record.account,
+    superAdmin: record.superAdmin,
+  };
+  if (lookup(state, loginId)?.hash !== record.hash || !valid(state, identity))
+    return reply(null, 401);
+  if (body.action === "changePassword") {
+    const next = body.next;
+    if (
+      typeof next !== "string" ||
+      next.trim().length < 10 ||
+      next.length > 256 ||
+      next === password ||
+      next.toUpperCase().includes(loginId)
+    )
+      return reply(null, 400);
+    const hash = await hashed(next),
+      latest = load();
+    if (
+      current(req, latest)?.loginId !== loginId ||
+      lookup(latest, loginId)?.hash !== record.hash
+    )
+      return reply(null, 401);
+    latest.users[loginId] = {
+      ...latest.users[loginId],
+      hash,
+      account: record.account,
+      recovery: undefined,
+    };
+    persist(latest);
+    revoke(loginId);
+    attempts.delete(key);
+    return openSession(req, latest, identity);
+  }
+  if (body.action === "recoveryCode") {
+    const code = randomBytes(18).toString("base64url"),
+      recovery = await hashed(code);
+    const latest = load();
+    if (
+      !record.hash ||
+      current(req, latest)?.loginId !== loginId ||
+      lookup(latest, loginId)?.hash !== record.hash
+    )
+      return reply(null, 401);
+    latest.users[loginId] = {
+      ...latest.users[loginId],
+      hash: record.hash,
+      account: record.account,
+      recovery,
+    };
+    persist(latest);
+    attempts.delete(key);
+    return reply({ code });
+  }
+  if (
+    password.toUpperCase().includes(loginId) &&
+    !["localhost", "127.0.0.1", "[::1]"].includes(req.nextUrl.hostname)
+  )
+    return reply(null, 401);
+  if (body.expectedAccount !== record.account) return reply(null, 403);
+  attempts.delete(key);
+  return openSession(req, state, identity);
+}
+export async function PUT(req: NextRequest) {
+  if (!mutateAllowed(req)) return reply(null, 403);
+  if (Number(req.headers.get("content-length")) > 500000)
+    return reply(null, 413);
+  const body = await req.json().catch(() => null);
+  if (!body) return reply(null, 400);
+  try {
+    const state = load(),
+      s = current(req, state);
+    if (
+      !s &&
+      !(
+        body.rows?.length === 1 &&
+        body.rows[0].kind === "Enquiry" &&
+        !body.rows[0].id
+      )
+    )
+      return reply(null, 401);
+    if (s && s.loginId !== body.loginId) return reply(null, 401);
+    if (body.action === "markRead") {
+      if (!s || s.account === "Admin") return reply(null, 403);
+      if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 100)
+        return reply(null, 400);
+      const visible = scope(state, s)
+        .rows.filter(
+          (r) =>
+            r.kind === "Activity" &&
+            r.Actor !== s.account + " \u00b7 " + s.loginId,
+        )
+        .slice(0, 100);
+      const ids = new Set(visible.map((r) => r.id));
+      if (
+        !body.ids.every((id: unknown) => typeof id === "string" && ids.has(id))
+      )
+        return reply(null, 400);
+      const read = new Set([
+        ...(state.readActivity?.[s.loginId] ?? []),
+        ...body.ids,
+      ]);
+      (state.readActivity ??= {})[s.loginId] = [...ids].filter((id) =>
+        read.has(id),
+      );
+      persist(state);
+    } else if (body.action === "registration") {
+      if (!s) return reply(null, 401);
+      saveRegistration(
+        state,
+        s,
+        body.rev,
+        body.registration,
+        body.finish === true,
+      );
+    } else if (body.action === "reset") {
+      if (!s?.superAdmin || body.rev !== state.rev) return reply(null, 403);
+      const history = state.db.rows.filter((r) => r.kind === "Activity");
+      state.db = seed();
+      delete state.verifiedEmails;
+      delete state.readActivity;
+      state.registrations = {};
+      state.db.rows.push(
+        ...history
+          .filter((x) => !state.db.rows.some((r) => r.id === x.id))
+          .map((x) => ({ ...x, org: "" })),
+      );
+      log(state, s, "Workspace reset", "", "");
+      persist(state);
+    } else if (body.action === "provision") {
+      if (!s || isTeamMember(state, s) || limited("provision", 8))
+        return reply(null, 403);
+      const password = randomBytes(16).toString("base64url"),
+        hash = await hashed(password);
+      const latest = load(),
+        org = organisation(latest, s);
+      const company = latest.db.rows.find(
+        (r) => r.kind === "Organisation" && r.id === org,
+      );
+      const member = latest.db.rows.find(
+        (r) => r.id === body.member && r.kind === "Member" && r.org === org,
+      );
+      const staff = s.superAdmin && body.member === "staff";
+      if (
+        !current(req, latest) ||
+        latest.rev !== body.rev ||
+        (!staff &&
+          (!member ||
+            member.Login ||
+            !company ||
+            ["Suspended", "Expired"].includes(company.Membership) ||
+            member.status !== "Active"))
+      )
+        return reply(null, 403);
+      const account = staff ? "Admin" : "Client";
+      const loginId = staff
+        ? "STAFF-" + randomBytes(8).toString("hex").toUpperCase()
+        : issue(latest);
+      latest.users[loginId] = {
+        account,
+        hash,
+        org,
+        member: staff ? undefined : member?.id,
+      };
+      if (!staff && member) member.Login = loginId;
+      log(
+        latest,
+        s,
+        account + " access issued · " + loginId,
+        org,
+        member?.id || "",
+      );
+      persist(latest);
+      return reply({
+        grant: view(latest, s),
+        issued: { loginId, password, account },
+      });
+    } else if (body.action === "toggleStaff") {
+      const u = state.users[body.target];
+      if (
+        !s?.superAdmin ||
+        !u ||
+        u.account !== "Admin" ||
+        !body.target.startsWith("STAFF-")
+      )
+        return reply(null, 403);
+      u.disabled = !u.disabled;
+      revoke(body.target);
+      log(
+        state,
+        s,
+        (u.disabled ? "Disabled " : "Enabled ") + body.target,
+        "",
+        "",
+      );
+      persist(state);
+    } else {
+      if (!s && limited("enquiry", 8)) return reply(null, 429);
+      save(state, s, body.rows, body.rev);
+    }
+    return reply({ grant: view(state, s) });
+  } catch (error) {
+    if (error instanceof InputError)
+      return reply({ error: error.message }, 409);
+    return reply(
+      { error: "Could not save the change. Please try again." },
+      500,
+    );
+  }
+}
+export function DELETE(req: NextRequest) {
+  if (!mutateAllowed(req)) return reply(null, 403);
+  sessions.delete(token(req));
+  return setToken(req, reply(null), "");
+}

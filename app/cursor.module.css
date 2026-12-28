@@ -1,0 +1,130 @@
+.cursor {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.cursor[data-visible] {
+  opacity: 0.82;
+}
+.cursor[data-cursor="Standard"],
+body:has(.options:hover) .cursor {
+  display: none;
+}
+.cursor svg,
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+.logo {
+  color-scheme: light;
+  height: 24px;
+  width: auto;
+  max-height: 28px;
+  filter: drop-shadow(1px 0 white) drop-shadow(-1px 0 white)
+    drop-shadow(0 1px white) drop-shadow(0 -1px white);
+}
+.picker {
+  grid-column: 1/-1;
+  border: 0;
+  min-inline-size: 0;
+  padding: 0 10px 20px;
+  margin: 18px 0 0;
+  max-width: 620px;
+  width: 100%;
+}
+.picker legend {
+  padding: 0;
+  font:
+    600 11px/1.4 "IBM Plex Sans",
+    sans-serif;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  color: #656565;
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.options label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  font:
+    500 12px/1.2 "IBM Plex Sans",
+    sans-serif;
+  min-height: 76px;
+  border: 1px solid #dedede;
+  background: white;
+  color: #222;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.options label:hover {
+  border-color: #777;
+  background: #fafafa;
+}
+.options label:has(:checked) {
+  border-color: #151515;
+  box-shadow: inset 0 0 0 1px #151515;
+  font-weight: 600;
+  background: #f5f5f5;
+}
+.options label:has(:focus-visible) {
+  outline: 2px solid #111;
+  outline-offset: 2px;
+}
+.options input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.icon {
+  pointer-events: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  pointer-events: none;
+}
+@media (max-width: 940px) {
+  .picker {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 600px) {
+  .options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media print,
+  (hover: none),
+  (pointer: coarse),
+  (prefers-reduced-motion: reduce),
+  (forced-colors: active) {
+  .cursor,
+  .picker {
+    display: none;
+  }
+}

@@ -1,0 +1,214 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Menu,
+  X,
+  Compass,
+  ListOrdered,
+  Layers,
+  BriefcaseBusiness,
+  Armchair,
+  ChartNoAxesCombined,
+  BookOpen,
+  Calculator,
+} from "lucide-react";
+import { useStore } from "./ui";
+import { Wordmark } from "./wordmark";
+import s from "./home.module.css";
+
+export const companyPages = ["About Us", "Vision", "CEO Message", "Contact Us"];
+const navigation = [
+  {
+    title: "BusinessSphere",
+    links: [
+      ["Explore", "About BusinessSphere", Compass],
+      ["How it works", "How it works", ListOrdered],
+      ["Membership", "Membership", Layers],
+    ],
+  },
+  {
+    title: "Solutions",
+    links: [
+      ["Professional services", "Professional services", BriefcaseBusiness],
+      ["Chair-based solutions", "Chair-based solutions", Armchair],
+      ["Business growth", "Business growth services", ChartNoAxesCombined],
+    ],
+  },
+  {
+    title: "Planning tools",
+    links: [
+      ["roles", "Role library", BookOpen],
+      ["capacity", "Capacity planner", Calculator],
+    ],
+  },
+] as const;
+
+export function Header({
+  current,
+  briefId,
+}: {
+  current?: string;
+  briefId?: string;
+}) {
+  const header = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const {
+    requested,
+    access: { session },
+  } = useStore();
+  const registering = session && session.account !== "Admin" && !session.db.org;
+  const showWorkspace = current !== "Login" && current !== "Register";
+  const workspace = registering
+    ? "#Register"
+    : briefId
+      ? "#Login/" + briefId
+      : session
+        ? "#Dashboard"
+        : "#Login";
+  const workspaceLabel = registering
+    ? "Resume setup"
+    : session
+      ? "Dashboard"
+      : "Sign in";
+  const showStart =
+    !session &&
+    current !== "Login" &&
+    current !== "Register" &&
+    current !== "Forgot password" &&
+    current !== "Membership";
+
+  const [open, setOpen] = useState(false);
+  const [explore, setExplore] = useState(false);
+  const close = () => {
+    setExplore(false);
+    setOpen(false);
+  };
+  useEffect(() => {
+    if (!open && !explore) return;
+    function outside(event: PointerEvent) {
+      if (!header.current?.contains(event.target as Node)) close();
+    }
+    if (open)
+      header.current
+        ?.querySelector<HTMLElement>("nav a")
+        ?.focus({ preventScroll: true });
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open, explore]);
+  return (
+    <header
+      ref={header}
+      className={s.header}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+          close();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && (open || explore)) {
+          (open ? toggle : trigger).current?.focus();
+          close();
+        }
+      }}
+    >
+      <div className={s.wrap}>
+        <a href="#top" aria-label="BusinessSphere home" onClick={close}>
+          <Wordmark compact />
+        </a>
+        <nav
+          id="public-links"
+          aria-label="BusinessSphere"
+          className={open ? s.expanded : ""}
+        >
+          {companyPages.map((label) => (
+            <a
+              key={label}
+              href={"#" + label}
+              aria-current={current === label ? "page" : undefined}
+              onClick={close}
+            >
+              {label}
+            </a>
+          ))}
+          {showWorkspace && (
+            <a className={s.mobileOnly} href={workspace} onClick={close}>
+              {workspaceLabel}
+            </a>
+          )}
+          <div
+            className={s.explore}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setExplore(false);
+            }}
+          >
+            <button
+              ref={trigger}
+              type="button"
+              aria-expanded={explore}
+              aria-controls="explore-links"
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setExplore(true);
+                  requestAnimationFrame(() =>
+                    header.current
+                      ?.querySelector<HTMLElement>("#explore-links a")
+                      ?.focus(),
+                  );
+                }
+              }}
+              onClick={() => setExplore(!explore)}
+            >
+              Explore <ChevronDown size={15} />
+            </button>
+            {/* Share one list across breakpoints so the first render is independent of viewport size. */}
+            <div id="explore-links" className={s.directoryMenu}>
+              {navigation.map(({ title, links }) => (
+                <div key={title} className={s.linkGroup}>
+                  <span>{title}</span>
+                  {links.map(([target, label, Icon]) => (
+                    <a
+                      key={target}
+                      href={"#" + target}
+                      onClick={close}
+                      aria-current={
+                        requested === target ? "location" : undefined
+                      }
+                    >
+                      <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
+                      {label}
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </nav>
+        <div className={s.actions}>
+          {showWorkspace && (
+            <a href={workspace} className={s.desktop}>
+              {workspaceLabel}
+            </a>
+          )}
+          {showStart && (
+            <a className={s.black} href="#Register">
+              Create Client ID <ArrowUpRight size={17} />
+            </a>
+          )}
+          <button
+            ref={toggle}
+            aria-label={open ? "Close navigation" : "Open navigation"}
+            aria-expanded={open}
+            aria-controls="public-links"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,355 @@
+.wizard {
+  margin-top: 26px;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 3px solid #dedede;
+  padding: 15px 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: #626262;
+}
+.steps span:first-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  border: 1px solid #ccc;
+  font-size: 13px;
+}
+.steps li[aria-current],
+.steps li[data-done="true"] {
+  border-color: #171717;
+  color: #111;
+}
+.steps li[aria-current] {
+  font-weight: 600;
+}
+.steps li[aria-current] span:first-child,
+.steps li[data-done="true"] span:first-child {
+  color: #fff;
+  background: #141414;
+  border-color: #141414;
+}
+.progress,
+.record,
+.controls,
+.completion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.progress {
+  margin-top: 24px;
+  color: #555;
+  font-size: 13px;
+  font-weight: 500;
+}
+.wizard h2 {
+  letter-spacing: -0.035em;
+  margin: 5px 0 12px;
+  scroll-margin-top: 186px;
+}
+.wizard h2:focus {
+  outline: none;
+  box-shadow: none;
+}
+.body {
+  border: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+.body > p {
+  max-width: 72ch;
+  font-size: 16px;
+}
+.body :global(.fields) {
+  margin-bottom: 0;
+}
+.completion {
+  margin: 18px 0 26px;
+  font-size: 13px;
+  color: #414141;
+}
+.completion progress {
+  flex: 1;
+  accent-color: #111;
+  height: 7px;
+  appearance: none;
+  background: #e6e6e6;
+}
+.completion progress::-webkit-progress-bar {
+  background: #e6e6e6;
+}
+.completion progress::-webkit-progress-value {
+  background: #111;
+}
+.completion progress::-moz-progress-bar {
+  background: #111;
+}
+.questions {
+  border-top: 1px solid #ddd;
+}
+.questions summary {
+  font-size: clamp(16px, 1.55vw, 19px);
+  font-weight: 520;
+  padding: 19px 0;
+}
+.questions summary small {
+  margin-left: 12px;
+  font-family: "IBM Plex Sans", sans-serif;
+  white-space: nowrap;
+}
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 2px 0 26px;
+}
+.answers > div {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.answers label:has(input) {
+  font-weight: 400;
+}
+.answers p {
+  align-self: center;
+  margin: 0;
+}
+.record {
+  padding: 14px 0;
+  flex-wrap: wrap;
+  border-top: 1px solid #ddd;
+}
+.record small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.editor,
+.note {
+  padding: 20px;
+  background: #f7f7f7;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+.add {
+  margin-block: 8px 18px;
+  min-height: 46px;
+  background: white;
+}
+.controls {
+  margin-top: 30px;
+  padding-top: 20px;
+  border-top: 1px solid #ddd;
+  flex-wrap: wrap;
+  justify-content: start;
+}
+.controls button:last-child {
+  margin-left: auto;
+}
+.plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0 32px;
+}
+.plans label {
+  padding: 20px;
+  cursor: pointer;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  display: grid;
+  gap: 5px;
+  font-weight: 400;
+  color: #454545;
+}
+.plans label:has(:checked) {
+  border-color: #111;
+  box-shadow: inset 0 0 0 1px #111;
+  background: #f7f7f7;
+}
+.plans label > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font:
+    550 20px/1.3 Outfit,
+    sans-serif;
+  color: #111;
+  margin-bottom: 6px;
+}
+.plans input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #111;
+}
+.plans small {
+  margin-top: 7px;
+}
+.review {
+  display: block;
+  background: transparent;
+  padding: 0;
+  margin: 14px 0;
+}
+.review > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(150px, 1fr) 3fr auto;
+  gap: 14px;
+  border-top: 1px solid #ddd;
+  padding: 12px 0;
+}
+.review dt {
+  font-size: 14px;
+}
+.review dd {
+  font-weight: 500;
+}
+.review button {
+  border: none;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.body .error {
+  border-left: 3px solid #222;
+  padding: 12px;
+  background: #f5f5f5;
+  color: #111;
+}
+@media (max-width: 1000px) {
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .steps li {
+    padding: 10px 0;
+  }
+  .wizard h2 {
+    scroll-margin-top: 224px;
+  }
+}
+@media (max-width: 880px), (pointer: coarse) {
+  .wizard :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    font-size: 16px;
+    min-height: 48px;
+    scroll-margin-block: 112px 24px;
+  }
+  .wizard button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 650px) {
+  .wizard {
+    margin-top: 18px;
+  }
+  .steps {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .steps li {
+    position: relative;
+    padding: 0;
+    border-top-width: 4px;
+  }
+  .steps li > span {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+    width: 1px;
+    height: 1px;
+  }
+  .progress {
+    margin-top: 12px;
+  }
+  .body > p {
+    margin: 6px 0 16px;
+  }
+  .controls {
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+  }
+  .controls button:not(:last-child) {
+    flex-grow: 1;
+  }
+  .controls button:last-child,
+  .body :global(.fields) :global(.primary),
+  .add {
+    min-height: 48px;
+    font-size: 15px;
+  }
+  .add {
+    width: 100%;
+  }
+  .answers,
+  .plans {
+    grid-template-columns: 1fr;
+  }
+  .review > div {
+    grid-template-columns: 1fr auto;
+    gap: 3px;
+  }
+  .review dd {
+    grid-column: 1;
+  }
+  .review button {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .editor {
+    padding: 15px;
+  }
+  .controls button:last-child {
+    width: 100%;
+    margin-left: 0;
+  }
+  .wizard h2 {
+    scroll-margin-top: 132px;
+  }
+}
+@media (max-height: 520px) {
+  .wizard h2 {
+    scroll-margin-top: 108px;
+  }
+}
+
+.upNext {
+  margin-left: 12px;
+  color: #666;
+}
+@media (max-width: 650px) {
+  .progress {
+    align-items: start;
+  }
+  .upNext {
+    display: block;
+    margin: 3px 0 0;
+  }
+  .progress > span:last-child {
+    text-align: right;
+  }
+  .wizard h2 {
+    scroll-margin-top: 156px;
+  }
+}
+@media (max-height: 520px) {
+  .wizard h2 {
+    scroll-margin-top: 98px;
+  }
+}
