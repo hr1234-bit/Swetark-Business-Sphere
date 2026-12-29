@@ -2,22 +2,24 @@
 import { createHash } from "node:crypto";
 const env = process.env;
 
-if (
-  env.SPHERE_BACKEND !== "supabase" ||
-  !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.SUPABASE_URL || "") ||
-  !env.SUPABASE_PUBLISHABLE_KEY ||
-  env.SPHERE_GATEWAY_SECRET?.length !== 64 ||
-  !["closed", "verified"].includes(env.SPHERE_SIGNUP)
-)
-  throw Error("Missing or invalid hosted workspace settings");
-
-for (const role of ["ADMIN", "CLIENT"]) {
-  if (
-    !/^SBS-\d{4}$/.test(env["SPHERE_" + role + "_ID"] || "") ||
-    !/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(env["SPHERE_" + role + "_HASH"] || "")
-  )
-    throw Error("Missing or invalid hosted " + role + " credentials");
-}
+// Report setting names only, so a failed start says what to correct.
+const hash = /^[a-f0-9]{32}:[a-f0-9]{128}$/;
+const rules = {
+  SPHERE_BACKEND: /^supabase$/,
+  SPHERE_SIGNUP: /^(closed|verified)$/,
+  SUPABASE_URL: /^https:\/\/[a-z0-9]+\.supabase\.co$/,
+  SUPABASE_PUBLISHABLE_KEY: /./,
+  SPHERE_GATEWAY_SECRET: /^[^]{64}$/,
+  SPHERE_ADMIN_ID: /^SBS-\d{4}$/,
+  SPHERE_ADMIN_HASH: hash,
+  SPHERE_CLIENT_ID: /^SBS-\d{4}$/,
+  SPHERE_CLIENT_HASH: hash,
+};
+const problems = Object.entries(rules)
+  .filter(([name, rule]) => !rule.test(env[name] || ""))
+  .map(([name]) => name + (env[name] ? " (wrong format)" : " (missing)"));
+if (problems.length)
+  throw Error("Correct these hosted settings: " + problems.join(", "));
 if (env.SPHERE_ADMIN_ID === env.SPHERE_CLIENT_ID)
   throw Error("The two account IDs must be distinct");
 
