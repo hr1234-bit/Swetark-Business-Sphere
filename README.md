@@ -1,6 +1,6 @@
 # Swetark BusinessSphere
 
-[Open the public website](https://swetark-automation.github.io/Swetark-Business-Sphere/)
+[Open the public website](https://hr1234-bit.github.io/Swetark-Business-Sphere/)
 
 Until the account server is connected, Sign in opens an availability notice with a contact link. The public edition provides company information, service catalogues, membership information, the role library and the capacity planner. Login, registration, workspace access and submissions remain in the separate Next.js application.
 
@@ -31,7 +31,7 @@ For the complete verification flow, first check the HTTPS account origin and sav
 
 ### Deploy the account server
 
-[Open the Render setup for this repository](https://render.com/deploy?repo=https://github.com/swetark-automation/Swetark-Business-Sphere). The blueprint uses a free Node service in Frankfurt for testing. It can sleep when idle. Automatic deploys are disabled so a source update alone cannot publish the account server.
+[Open the Render setup for this repository](https://render.com/deploy?repo=https://github.com/hr1234-bit/Swetark-Business-Sphere). The blueprint uses a free Node service in Frankfurt for testing. It can sleep when idle. Automatic deploys are disabled so a source update alone cannot publish the account server.
 
 1. For first-time setup only, run `node scripts/prepare-hosted.mjs` with the private Supabase settings already in `.env.hosted.local`. This creates two independent starter passwords in the ignored `.local-tools/hosted-access.txt` and appends their IDs and salted hashes to the private settings. Transfer the passwords to a password manager and remove the plaintext file. Existing accounts are never overwritten.
 2. Enter the requested private settings from `.env.hosted.local` in Render. Keep all passwords, hashes and private keys out of GitHub. The startup check must reach the database gateway before the server opens its port.

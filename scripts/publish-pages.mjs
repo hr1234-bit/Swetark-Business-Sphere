@@ -28,7 +28,7 @@ function git(...args) {
   }).trim();
 }
 const remote =
-  "https://github.com/swetark-automation/Swetark-Business-Sphere.git";
+  "https://github.com/hr1234-bit/Swetark-Business-Sphere.git";
 if (git("remote", "get-url", "--push", "origin") !== remote)
   throw Error("Unexpected publication target.");
 const head = git("rev-parse", "HEAD");
