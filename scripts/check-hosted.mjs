@@ -8,7 +8,7 @@ const rules = {
   SPHERE_BACKEND: /^supabase$/,
   SPHERE_SIGNUP: /^(closed|verified)$/,
   SUPABASE_URL: /^https:\/\/[a-z0-9]+\.supabase\.co$/,
-  SUPABASE_PUBLISHABLE_KEY: /./,
+  SUPABASE_PUBLISHABLE_KEY: /^(sb_publishable_|eyJ)\S+$/,
   SPHERE_GATEWAY_SECRET: /^[^]{64}$/,
   SPHERE_ADMIN_ID: /^SBS-\d{4}$/,
   SPHERE_ADMIN_HASH: hash,
@@ -37,6 +37,19 @@ const probe = await fetch(env.SUPABASE_URL + "/functions/v1/sphere-gateway", {
     args: { digest: createHash("sha256").update("startup").digest("hex") },
   }),
 });
-if (!probe.ok || (await probe.json()) !== null)
-  throw Error("Could not verify the hosted workspace gateway");
+if (!probe.ok) {
+  // 401 comes from the Supabase API, 403 from the sphere-gateway secret check.
+  const cause =
+    { 401: "SUPABASE_PUBLISHABLE_KEY", 403: "SPHERE_GATEWAY_SECRET" }[
+      probe.status
+    ] || "the sphere-gateway service";
+  throw Error(
+    "Could not verify the hosted workspace gateway: status " +
+      probe.status +
+      ", check " +
+      cause,
+  );
+}
+if ((await probe.json()) !== null)
+  throw Error("Unexpected reply from the hosted workspace gateway");
 console.log("Hosted settings and storage connection verified");
