@@ -177,6 +177,17 @@ export function log(
     When: new Date().toISOString(),
   });
 }
+const recordNames: Record<string, string> = {
+  KYO: "Know Your Business answers",
+  Health: "Monthly report",
+  SWOT: "SWOT finding",
+  Member: "Team member",
+  Task: "Chair task",
+  Offering: "Service",
+  Challenge: "Pain point",
+  Function: "Catalogue department",
+  Template: "Catalogue chair",
+};
 const newId = (prefix: string) =>
   prefix + "-" + randomUUID().slice(0, 12).toUpperCase();
 const editable = [
@@ -387,7 +398,7 @@ export async function save(
       ? old
         ? "Service request updated"
         : "Service request sent"
-      : kind + " saved";
+      : (recordNames[kind] || kind) + (staff && old ? " updated" : " saved");
   const put = (record: Row) => {
     if (!record.id) record.id = newId(record.kind.slice(0, 3).toUpperCase());
     changes.push(record);

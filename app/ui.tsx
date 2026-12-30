@@ -77,6 +77,12 @@ const factLabels: Row = {
   Measure: "Quality measure",
   Result: "Actual result",
   Login: "Client ID",
+  Review: "Review findings",
+  Update: "Latest update",
+  Consent: "Sharing consent",
+  Solutions: "Suggested services",
+  When: "Date and time",
+  Actor: "Done by",
   Gaps: "Competency gaps",
   Training: "Training needs",
   Size: "Organisation size",
@@ -152,22 +158,22 @@ export function Link({
   );
 }
 export function Facts({ row }: { row: Row }) {
+  const facts = Object.entries(row).filter(
+    ([k, v]) =>
+      v &&
+      !split(
+        "org|id|kind|name|status|candidate|link|Acceptance|ServiceIds|Section",
+      ).includes(k),
+  );
+  if (!facts.length) return null;
   return (
     <dl>
-      {Object.entries(row)
-        .filter(
-          ([k, v]) =>
-            v &&
-            !split(
-              "org|id|kind|name|status|candidate|link|Acceptance|ServiceIds",
-            ).includes(k),
-        )
-        .map(([k, v]) => (
-          <div key={k}>
-            <dt>{factLabel(k)}</dt>
-            <dd>{showDate(v)}</dd>
-          </div>
-        ))}
+      {facts.map(([k, v]) => (
+        <div key={k}>
+          <dt>{factLabel(k)}</dt>
+          <dd>{showDate(v)}</dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -177,11 +183,15 @@ export function Title({ row }: { row: Row }) {
     <div className="spread">
       <div>
         <small>
-          {row.id}{" "}
-          {admin && row.org
-            ? " · " + list("Organisation").find((o) => o.id === row.org)?.name
-            : ""}{" "}
-          {admin && row.link}
+          {[
+            row.kind !== "Activity" && row.id,
+            admin &&
+              row.org &&
+              list("Organisation").find((o) => o.id === row.org)?.name,
+            admin && row.link,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </small>
         <h3>{showDate(row.name)}</h3>
       </div>
@@ -462,6 +472,9 @@ export function Form({
                   "Outputs",
                   "Action",
                   "Solutions",
+                  "Review",
+                  "Remarks",
+                  "Update",
                 ].includes(key) ? (
                 <textarea {...props} maxLength={1800} />
               ) : (

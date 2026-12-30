@@ -155,7 +155,9 @@ export function Requirements() {
         <List
           empty={
             admin
-              ? undefined
+              ? page === "Matching"
+                ? "Nothing to match yet. Open a requirement and move it to Matching."
+                : "No requirements yet. They appear here when a client submits one."
               : "No requirements yet. Choose New requirement to describe the first role you need."
           }
           rows={reqs.filter(
@@ -325,7 +327,7 @@ function Matching({ r, recs }: { r: Row; recs: Row[] }) {
                 <span className="pill">{existing.status}</span>
               ) : c.Consent === "Yes" && c.Availability === "Available" ? (
                 <Form
-                  fields="*Notes:Review rationale and outstanding checks"
+                  fields="*Notes:Notes for the client, including what to check"
                   submit="Approve & recommend"
                   onSave={(v) =>
                     save(
@@ -374,12 +376,12 @@ export function Recommendations({ request }: { request?: Row }) {
     <>
       <h3>Candidate recommendations</h3>
       <p>
-        Swetark reviewed these profiles against your requirement. Shortlisting
-        and selecting records your choice here. No offer is sent, so confirm
-        availability first.
+        {admin
+          ? "The client sees these profiles and your notes, and chooses whom to shortlist and select."
+          : "Swetark reviewed these profiles against your requirement. Shortlisting and selecting records your choice here. No offer is sent, so confirm availability first."}
       </p>
       <List
-        empty="No candidates yet. After you submit a requirement, Swetark reviews it and adds suitable candidates here."
+        empty="No recommendations yet. After you submit a requirement, Swetark reviews it and adds suitable candidates here."
         rows={list("Recommendation").filter(
           (x) => !request || x.link === request.id,
         )}
@@ -489,7 +491,11 @@ export function Referrals() {
         consent. Selection is never guaranteed.
       </p>
       <List
-        empty="No referrals yet. You don't need to do anything here unless Swetark refers one of your requirements."
+        empty={
+          admin
+            ? "No referrals yet. Start one from a requirement in Matching."
+            : "No referrals yet. You don't need to do anything here unless Swetark refers one of your requirements."
+        }
         rows={list("Referral").filter((x) => !id || x.link === id)}
       >
         {(x) => {
@@ -595,7 +601,11 @@ export function Engagements() {
   const { list, save, admin } = useStore();
   return (
     <List
-      empty="No engagements yet. One appears here when you confirm a candidate."
+      empty={
+        admin
+          ? "No engagements yet. One appears here when a client confirms a candidate."
+          : "No engagements yet. One appears here when you confirm a candidate."
+      }
       rows={list("Engagement")}
     >
       {(e) => {
@@ -609,7 +619,7 @@ export function Engagements() {
             </Link>
             {admin && active(e) && (
               <Form
-                fields="Start|Notes:Delivery notes and outcomes"
+                fields="Start:Start date|Notes:Notes and outcomes, shown to the client"
                 initial={e}
                 submit={
                   e.status === "Approved"

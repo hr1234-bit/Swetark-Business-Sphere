@@ -183,10 +183,12 @@ function Review({ r }: { r: Row }) {
   const { admin, save } = useStore();
   return admin && r.status === "Submitted" ? (
     <Form
-      fields="*Review:Review findings"
+      fields="*Review:Review findings, shown to the client"
       initial={r}
       submit="Record review"
-      onSave={(v) => save([{ ...v, status: "Reviewed" }], "Reviewed " + r.name)}
+      onSave={(v) =>
+        save([{ ...v, status: "Reviewed" }], "Reviewed " + showDate(r.name))
+      }
     />
   ) : null;
 }
@@ -385,13 +387,12 @@ export function Swot() {
             {[q, previous].map((period) => (
               <div key={period}>
                 <small>
-                  {period} ·{" "}
+                  {period} · entries{" "}
                   {
                     scoped.filter(
                       (x) => x.Category === cat && x.Quarter === period,
                     ).length
-                  }{" "}
-                  entries
+                  }
                 </small>
                 {scoped
                   .filter((x) => x.Category === cat && x.Quarter === period)

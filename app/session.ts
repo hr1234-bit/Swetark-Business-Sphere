@@ -37,6 +37,7 @@ type Grant = {
 };
 const endpoint = "/api/session";
 const channel = "businesssphere-access";
+const offline = "Unable to reach the server. Check your connection and reload.";
 
 export function useSession() {
   const [session, setSession] = useState<Grant | null | undefined>(
@@ -111,18 +112,30 @@ export function useSession() {
   const version = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++version.current;
-    try {
-      const response = await fetch(endpoint, { cache: "no-store" });
-      if (!response.ok) throw Error();
-      const data: Grant | null = await response.json();
-      if (current === version.current) {
+    // A signed-out visitor gets a valid empty reply. A failed request says
+    // nothing about the session, so retry and keep the open workspace.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const response = await fetch(endpoint, { cache: "no-store" });
+        if (!response.ok) throw Error();
+        const data: Grant | null = await response.json();
+        if (current !== version.current) return;
         setSession(data);
+        setNotice((prev) => (prev === offline ? "" : prev));
         setRecovery((prev) =>
           prev.startsWith(data?.loginId + " ") ? prev : "",
         );
+        return;
+      } catch {
+        if (current !== version.current) return;
+        if (attempt === 3) {
+          setSession((prev) => prev ?? null);
+          setNotice(offline);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, attempt * 800));
+        if (current !== version.current) return;
       }
-    } catch {
-      if (current === version.current) setSession(null);
     }
   }, []);
   useEffect(() => {

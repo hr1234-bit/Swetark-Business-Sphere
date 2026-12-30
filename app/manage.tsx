@@ -73,6 +73,13 @@ function ChairWork({ chair }: { chair: Row }) {
     </div>
   );
 }
+const nouns: Record<string, string> = {
+  Member: "team member",
+  Offering: "service",
+  Challenge: "pain point",
+  Function: "department",
+  Template: "chair",
+};
 function Manager({
   kind,
   fields,
@@ -85,15 +92,12 @@ function Manager({
   global?: boolean;
 }) {
   const { save, list, id } = useStore();
+  const noun = nouns[kind] || kind.toLowerCase();
   const selected =
     kind === "Chair" && id ? list(kind).find((c) => c.id === id) : undefined;
   const editor = (r?: Row) => (
     <details key={r ? JSON.stringify(r) : list(kind).length}>
-      <summary>
-        {r
-          ? "Edit details"
-          : "+ Add " + (kind === "Member" ? "team member" : kind.toLowerCase())}
-      </summary>
+      <summary>{r ? "Edit details" : "+ Add " + noun}</summary>
       <Form
         fields={fields}
         initial={r}
@@ -108,7 +112,7 @@ function Manager({
             return "That name already exists.";
           save(
             [{ ...v, kind, ...(global ? { org: "" } : {}) }],
-            kind + " saved · " + v.name,
+            noun[0].toUpperCase() + noun.slice(1) + " saved · " + v.name,
           );
         }}
       />
@@ -286,13 +290,14 @@ export default function Manage() {
       return (
         <>
           <p>
-            Use aliases for candidate planning. Sharing requires consent.
-            Recommendations keep the details recorded at the time of review.
+            Add people you can recommend. Clients see the name you enter, so use
+            a short form if needed. Only available people who agreed to share
+            their details can be recommended.
           </p>
           <Manager
             global
             kind="Candidate"
-            fields="*name:Candidate alias|*Skills|Qualifications|*Years|*Location|*Mode|*Type|Employment|*Availability|*Consent:Sharing consent"
+            fields="*name:Candidate name|*Skills:Skills, separated by commas|Qualifications|*Years:Years of experience|*Location|*Mode:Work preference|*Type:Engagement type|Employment:Employment preference|*Availability|*Consent:Sharing consent"
             options={{
               Mode: split("Remote|Hybrid|On-site"),
               Type: types,
@@ -329,7 +334,7 @@ export default function Manage() {
               key="p"
               global
               kind="Challenge"
-              fields="*name:Challenge|*Category|*Solutions:Potential solutions"
+              fields="*name:Challenge|*Category|*Solutions:Suggested services, separated by commas"
               options={{ Category: groups }}
             />
           ) : (
@@ -404,7 +409,7 @@ export default function Manage() {
                 <Facts row={r} />
                 {admin && (
                   <Form
-                    fields="*status:Delivery status|Owner|Target|Update"
+                    fields="*status:Delivery status|Owner:Responsible person|Target:Target date|Update:Update for the client"
                     initial={r}
                     options={{
                       status: split(
@@ -434,7 +439,14 @@ export default function Manage() {
               />
             </details>
           )}
-          <List rows={list("Organisation")}>
+          <List
+            empty="No organisations yet. They appear here when a client finishes registration."
+            rows={list("Organisation").map((r) =>
+              page === "Memberships"
+                ? { ...r, status: r.Membership, Registration: r.status }
+                : r,
+            )}
+          >
             {(r) => (
               <>
                 <Title row={r} />
@@ -442,8 +454,8 @@ export default function Manage() {
                 {page === "Organisations" ? (
                   <>
                     <p>
-                      {list("Requirement").filter((x) => x.org === r.id).length}{" "}
-                      requirements
+                      Requirements sent ·{" "}
+                      {list("Requirement").filter((x) => x.org === r.id).length}
                     </p>
                     <Facts
                       row={list("KYO").find((x) => x.org === r.id) || {}}
@@ -453,7 +465,7 @@ export default function Manage() {
                   <Form
                     fields={
                       page === "Verification"
-                        ? "*status:Registration status|Remarks"
+                        ? "*status:Registration status|Remarks:Remarks for the client"
                         : "*Plan|*Membership|Renewal"
                     }
                     initial={r}
@@ -462,7 +474,21 @@ export default function Manage() {
                       Plan: names("Plan"),
                       Membership: ["Pending", "Active", "Suspended", "Expired"],
                     }}
-                    onSave={(v) => save([v], page + " updated · " + v.name)}
+                    onSave={(v) => {
+                      const { Registration, ...rest } = v;
+                      save(
+                        [
+                          Registration
+                            ? { ...rest, status: Registration }
+                            : rest,
+                        ],
+                        (page === "Memberships"
+                          ? "Membership"
+                          : "Verification") +
+                          " updated · " +
+                          v.name,
+                      );
+                    }}
                   />
                 )}
               </>
@@ -533,7 +559,10 @@ export default function Manage() {
       );
     case "Inbox":
       return (
-        <List rows={list("Enquiry")}>
+        <List
+          empty="No enquiries yet. Messages sent from the Contact Us page appear here."
+          rows={list("Enquiry")}
+        >
           {(r) => (
             <>
               <Title row={r} />

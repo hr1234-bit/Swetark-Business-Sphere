@@ -270,18 +270,18 @@ function Contact() {
       {!publicOnly && (
         <div className={h.wrap}>
           <details className={s.draft}>
-            <summary>Save an enquiry in this workspace</summary>
+            <summary>Send an enquiry from this page</summary>
             <p>
-              This note goes to the local administrator inbox. To contact
-              Swetark directly, use the email links or the enquiry form above.
+              Your message goes to the Swetark admin inbox on this site. You can
+              also use the phone number, email links or enquiry form above.
             </p>
             <Form
               fields="*name:Contact name|*Email|*Notes:Your enquiry"
-              submit="Save enquiry"
+              submit="Send enquiry"
               onSave={(r) =>
                 save(
                   [{ ...r, kind: "Enquiry", org: "", status: "New" }],
-                  "Enquiry saved locally",
+                  "Enquiry sent",
                   "Home",
                 )
               }
