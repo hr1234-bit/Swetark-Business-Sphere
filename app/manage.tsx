@@ -519,7 +519,7 @@ export default function Manage() {
               {access.session?.account} ID ·{" "}
               <strong>{access.session?.loginId}</strong>
             </p>
-            <p>Keep your login details and recovery code private.</p>
+            <p>Keep your login details private.</p>
             {access.session?.canReset && (
               <>
                 <p>

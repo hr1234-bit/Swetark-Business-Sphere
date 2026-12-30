@@ -7,9 +7,9 @@ enabled = true
 enable_confirmations = true
 
 [auth.email.template.confirmation]
-subject = "Verify your email for Swetark BusinessSphere"
+subject = '{{ if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}Reset your BusinessSphere password{{ else }}Verify your email for Swetark BusinessSphere{{ end }}'
 content_path = "./supabase/templates/verify-email.html"
 
 [auth.email.template.magic_link]
-subject = "Verify your email for Swetark BusinessSphere"
+subject = '{{ if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}Reset your BusinessSphere password{{ else }}Verify your email for Swetark BusinessSphere{{ end }}'
 content_path = "./supabase/templates/verify-email.html"

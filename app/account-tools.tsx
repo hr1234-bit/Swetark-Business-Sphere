@@ -87,7 +87,7 @@ export function ClientLogins({ org }: { org: string }) {
                   !confirm(
                     "Reset the password for " +
                       login.id +
-                      "? Only continue if you have confirmed who is asking. They will be signed out, and their old password and recovery code will stop working.",
+                      "? Only continue if you have confirmed who is asking. They will be signed out, and their old password will stop working.",
                   )
                 )
                   return;
@@ -148,13 +148,16 @@ export function AccountTools() {
   const [busy, wait] = useState(false);
   const session = access.session;
   if (!session) return null;
+  // Hosted clients reset by email. Admins and local test servers use a code.
+  const byEmail = session.resetEmail !== undefined;
   return (
     <>
       <div className="card">
         <h3>Change password</h3>
         <p>
           Use at least 10 characters and leave your ID out. Changing a password
-          signs out other sessions and clears the previous recovery code.
+          signs out other sessions
+          {byEmail ? "." : " and clears the previous recovery code."}
         </p>
         <form
           onSubmit={async (e) => {
@@ -179,7 +182,9 @@ export function AccountTools() {
               setCode("");
               await access.refresh();
               setStatus(
-                "Password updated. Generate a new recovery code below.",
+                byEmail
+                  ? "Password updated."
+                  : "Password updated. Generate a new recovery code below.",
               );
             } catch {
               setStatus(
@@ -227,7 +232,25 @@ export function AccountTools() {
         </form>
         <p aria-live="polite">{status}</p>
       </div>
-      <div className="card">
+      {byEmail && (
+        <div className="card">
+          <h3>Password reset</h3>
+          {session.resetEmail ? (
+            <p>
+              Forgot your password or Client ID? Choose{" "}
+              <strong>Forgot password or Client ID</strong> on the sign-in page.
+              We&apos;ll email your ID and a reset link to{" "}
+              <strong>{session.resetEmail}</strong>.
+            </p>
+          ) : (
+            <p>
+              No email is saved for this login. Contact Swetark to add one, so
+              you can reset your password yourself.
+            </p>
+          )}
+        </div>
+      )}
+      <div className="card" hidden={byEmail}>
         <h3>Password recovery</h3>
         <p>
           Save a one-time code privately. Use it with Forgot password to choose

@@ -1,6 +1,6 @@
 // Loaded only by the isolated verification test. Never forward mail to a real inbox.
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const base = "https://fixture.supabase.co";
 assert.equal(process.env.SUPABASE_URL, base);
@@ -19,8 +19,16 @@ let pending;
 globalThis.fetch = async (url, init) => {
   if (!String(url).startsWith(base + "/")) return original(url, init);
   const body = JSON.parse(init.body);
-  if (url === base + "/auth/v1/otp") {
+  if (String(url).startsWith(base + "/auth/v1/otp")) {
     pending = body.email;
+    // Stand in for the email so the test can read the Client IDs it carries.
+    writeFileSync(
+      process.env.FIXTURE_MAIL,
+      JSON.stringify({
+        email: body.email,
+        redirect: new URL(url).searchParams.get("redirect_to"),
+      }),
+    );
     return Response.json({});
   }
   if (url === base + "/auth/v1/verify") {

@@ -40,6 +40,7 @@ type Grant = {
     active: boolean;
   }[];
   temporary?: boolean;
+  resetEmail?: string;
   expires: number;
   nav: string[][];
 };
@@ -56,13 +57,62 @@ export function useSession() {
   >("loading");
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [linkError, setLinkError] = useState("");
+  // Clients reset by email on the hosted server. Local test servers use codes.
+  const [emailReset, setEmailReset] = useState<boolean>();
+  const [reset, setReset] = useState<{
+    email: string;
+    logins: string[];
+    done?: string;
+  } | null>(null);
+  const [resetError, setResetError] = useState("");
   const signupRequest = useRef(0);
   useEffect(() => {
     if (publicOnly) return;
     // Fragments are never sent in the initial HTTP request. Strip the secret
     // before routing, and exchange it just once even under React Strict Mode.
     const prefix = "#verify-email=";
+    const resetPrefix = "#reset-password=";
+    async function openReset(): Promise<void> {
+      const version = ++signupRequest.current;
+      const tokenHash = location.hash.slice(resetPrefix.length);
+      history.replaceState(history.state, "", "#Forgot%20password");
+      setEmailReset(undefined);
+      setReset(null);
+      setResetError("");
+      try {
+        const result = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "verifyEmail",
+            purpose: "reset",
+            tokenHash,
+          }),
+        });
+        const info = result.ok ? await result.json() : null;
+        if (version !== signupRequest.current) return;
+        if (info?.logins.length) setReset(info);
+        else if (info)
+          setResetError("No active client login uses this email address.");
+        else
+          setResetError(
+            result.status === 401
+              ? "This link has expired or was already used. Request a new one below."
+              : "We couldn't check this link. Try again in a minute.",
+          );
+      } catch {
+        if (version === signupRequest.current)
+          setResetError("Unable to reach the server. Try again.");
+      }
+      if (version !== signupRequest.current) return;
+      setEmailReset(true);
+      // Load the registration state that a normal visit reads first.
+      signupRequest.current = 0;
+      return initialise();
+    }
     async function initialise() {
+      if (location.hash.startsWith(resetPrefix)) return openReset();
+      setReset((prev) => (prev?.done ? null : prev));
       const verifying = location.hash.startsWith(prefix);
       if (!verifying && signupRequest.current) return;
       const version = ++signupRequest.current;
@@ -101,8 +151,13 @@ export function useSession() {
         if (version !== signupRequest.current) return;
         setVerifiedEmail(data.email || "");
         setMode(data.mode);
+        setEmailReset(!!data.emailReset);
+        if (data.reset?.logins.length) setReset(data.reset);
       } catch {
-        if (version === signupRequest.current) setMode("unavailable");
+        if (version === signupRequest.current) {
+          setMode("unavailable");
+          setEmailReset(true);
+        }
       }
     }
     void initialise();
@@ -293,6 +348,11 @@ export function useSession() {
     verifiedEmail,
     linkError,
     resetProof,
+    emailReset,
+    reset,
+    setReset,
+    resetError,
+    setResetError,
     session,
     authenticate,
     refresh,

@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { seed } from "../../model";
 import {
   clientLogins,
+  loginsFor,
+  ownerEmail,
   type Identity,
   type State,
   load,
@@ -22,6 +24,7 @@ import { join } from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import {
   sendLink,
+  sendResetLink,
   redeemLink,
   setProof,
   verifiedEmail,
@@ -186,6 +189,10 @@ function view(state: State, s?: Session) {
     staff,
     clients: s.account === "Admin" ? clientLogins(state) : undefined,
     temporary: !!user?.temporary,
+    resetEmail:
+      hosted && s.account === "Client"
+        ? (clientLogins(state).find((c) => c.id === s.loginId)?.email ?? "")
+        : undefined,
     canReset: s.superAdmin && !hosted,
     db,
     readActivity: state.readActivity?.[s.loginId] ?? [],
@@ -198,9 +205,12 @@ export async function GET(req: NextRequest) {
   requireBackend();
   if (req.nextUrl.searchParams.has("signup")) {
     const mode = signupMode();
+    const email = hosted ? verifiedEmail(req) : "";
     return reply({
       mode,
-      email: mode === "verified" ? verifiedEmail(req) : "",
+      email: mode === "verified" ? email : "",
+      emailReset: hosted,
+      reset: email ? { email, logins: loginsFor(await load(), email) } : null,
     });
   }
   if (hosted && !token(req) && !req.nextUrl.searchParams.has("catalogue"))
@@ -312,8 +322,37 @@ export async function POST(req: NextRequest) {
       return reply(null, 503);
     }
   }
+  if (body?.action === "sendReset") {
+    if (!hosted) return reply(null, 403);
+    const email = normalizeEmail(body.email);
+    if (!email) return reply(null, 422);
+    if (
+      (await limited("reset-email:" + email.toLowerCase(), 3)) ||
+      (await limited("verify", 30))
+    )
+      return reply(null, 429);
+    try {
+      // The reply and its timing do not reveal whether a client uses this email.
+      const wait = new Promise((resolve) => setTimeout(resolve, 2500));
+      const logins = loginsFor(await load(), email);
+      const result = logins.length
+        ? await sendResetLink(
+            email,
+            "https://" + req.headers.get("host"),
+            logins,
+          )
+        : { ok: true, status: 200 };
+      await wait;
+      if (result.status === 429)
+        console.warn("Password reset email held by the sending limit");
+      return reply(null, result.ok || result.status === 429 ? 200 : 503);
+    } catch {
+      return reply(null, 503);
+    }
+  }
   if (body?.action === "verifyEmail") {
-    if (signupMode() !== "verified") return reply(null, 403);
+    const reset = hosted && body.purpose === "reset";
+    if (!reset && signupMode() !== "verified") return reply(null, 403);
     if (
       typeof body.tokenHash !== "string" ||
       !/^[a-zA-Z0-9_-]{32,128}$/.test(body.tokenHash)
@@ -323,7 +362,14 @@ export async function POST(req: NextRequest) {
     try {
       const email = await redeemLink(body.tokenHash);
       if (!email) return reply(null, 401);
-      return setProof(req, reply({ email }), email);
+      return setProof(
+        req,
+        reply({
+          email,
+          logins: reset ? loginsFor(await load(), email) : undefined,
+        }),
+        email,
+      );
     } catch {
       return reply(null, 503);
     }
@@ -337,11 +383,46 @@ export async function POST(req: NextRequest) {
   const password: string = body.password;
   if (
     body.action !== undefined &&
-    !["createClient", "recover", "changePassword", "recoveryCode"].includes(
-      body.action,
-    )
+    ![
+      "createClient",
+      "recover",
+      "changePassword",
+      "recoveryCode",
+      "resetPassword",
+    ].includes(body.action)
   )
     return reply(null, 400);
+  if (body.action === "resetPassword") {
+    const email = hosted ? verifiedEmail(req) : "";
+    const id = String(body.loginId || "").toUpperCase();
+    if (!email) return reply(null, 401);
+    if (password.trim().length < 10 || password.toUpperCase().includes(id))
+      return reply(null, 400);
+    if (await limited("reset-password:" + email.toLowerCase(), 8))
+      return reply(null, 429);
+    const hash = await hashed(password);
+    const state = await load();
+    if (!id || !loginsFor(state, email).includes(id)) return reply(null, 401);
+    state.users[id] = {
+      ...state.users[id],
+      account: "Client",
+      hash,
+      recovery: undefined,
+      temporary: undefined,
+    };
+    const client = { loginId: id, account: "Client" as const };
+    const identity = { ...client, superAdmin: false };
+    log(
+      state,
+      identity,
+      "Password reset by email · " + id,
+      organisation(state, identity),
+      "",
+    );
+    await persist(state);
+    await revoke(id);
+    return setProof(req, reply(client), "");
+  }
   if (body.action === "createClient") {
     if (password.trim().length < 10) return reply(null, 400);
     const email = normalizeEmail(body.email);
@@ -358,7 +439,8 @@ export async function POST(req: NextRequest) {
     const account = "Client";
     const code = randomBytes(18).toString("base64url");
     const hash = await hashed(password),
-      recovery = await hashed(code);
+      // Hosted clients reset by email, so they never receive a code.
+      recovery = hosted ? undefined : await hashed(code);
     const state = await load(),
       loginId = issue(state);
     if (
@@ -374,7 +456,7 @@ export async function POST(req: NextRequest) {
       req,
       state,
       { account, loginId, superAdmin: false },
-      code,
+      hosted ? undefined : code,
     );
     return setProof(req, response, "");
   }
@@ -389,6 +471,12 @@ export async function POST(req: NextRequest) {
     record = lookup(before, loginId);
   const key = record ? "login:" + loginId : "unknown";
   if (await limited(key, 8)) return reply(null, 429);
+  if (
+    hosted &&
+    record?.account === "Client" &&
+    ["recover", "recoveryCode"].includes(body.action)
+  )
+    return reply(null, 401);
   if (body.action === "recover") {
     if (
       password.trim().length < 10 ||
@@ -579,6 +667,7 @@ export async function PUT(req: NextRequest) {
       const loginId = staff
         ? "STAFF-" + randomBytes(8).toString("hex").toUpperCase()
         : issue(latest);
+      if (!staff) ownerEmail(latest, org);
       latest.users[loginId] = {
         account,
         hash,

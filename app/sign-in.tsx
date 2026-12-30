@@ -5,6 +5,7 @@ import { useStore, Link } from "./ui";
 import { briefFor } from "./briefs";
 import { emailError, emailPattern } from "./email";
 import { recoveryRequest } from "./session";
+import ResetByEmail from "./reset";
 import team from "../public/swetark-team.png";
 import s from "./sign-in.module.css";
 
@@ -18,6 +19,8 @@ export default function SignIn() {
       verifiedEmail,
       linkError,
       resetProof,
+      emailReset,
+      reset,
     },
     requested,
     list,
@@ -37,6 +40,8 @@ export default function SignIn() {
     requested === "Service requests" &&
     list("Offering").find((item) => item.id === id);
   const recovery = requested === "Forgot password";
+  // Admins keep a one-time code. Hosted clients use their email instead.
+  const byEmail = recovery && id !== "admin" && emailReset !== false;
   const account = admin ? "Admin" : "Client";
   const brief =
     requested === "Login" || registration ? briefFor(id) : undefined;
@@ -65,6 +70,26 @@ export default function SignIn() {
           : brief
             ? "Continue with your brief"
             : "Welcome back";
+  if (byEmail && (!session || reset))
+    return (
+      <section className="card narrow">
+        <div className="login-photo" aria-hidden="true">
+          <Image
+            src={team}
+            alt=""
+            fill
+            sizes="(max-width: 880px) 1px, (max-width: 1214px) 41vw, 498px"
+          />
+        </div>
+        <ResetByEmail />
+        <div className={s.routes}>
+          <a className={s.accountLink} href="#Login">
+            <ArrowLeft size={14} />
+            Back to client login
+          </a>
+        </div>
+      </section>
+    );
   if (session === undefined) return <p>Checking your session…</p>;
   return (
     <section className="card narrow">
@@ -430,8 +455,13 @@ export default function SignIn() {
             </button>
           </form>
           {!creating && !recovery && (
-            <a className={s.forgot} href="#Forgot%20password">
-              Forgot password?
+            <a
+              className={s.forgot}
+              href={"#Forgot%20password" + (admin ? "/admin" : "")}
+            >
+              {emailReset && !admin
+                ? "Forgot password or Client ID?"
+                : "Forgot password?"}
             </a>
           )}
           {!admin &&
@@ -469,7 +499,9 @@ export default function SignIn() {
             )}
           </div>
           <small className={s.note}>
-            Keep your password and recovery code private.
+            {emailReset && !admin && !recovery
+              ? "Keep your password private."
+              : "Keep your password and recovery code private."}
           </small>
         </>
       )}

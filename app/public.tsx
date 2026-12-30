@@ -172,7 +172,16 @@ export default function Public({
                       once.
                     </p>
                   ) : (
-                    <p>Use this ID and your password to resume setup.</p>
+                    <p>
+                      Save this ID. Use it with your password to sign in.
+                      {session?.resetEmail && (
+                        <>
+                          {" "}
+                          If you forget either, we&apos;ll email{" "}
+                          <strong>{session.resetEmail}</strong>.
+                        </>
+                      )}
+                    </p>
                   )}
                 </div>
                 <button

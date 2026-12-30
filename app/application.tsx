@@ -441,8 +441,7 @@ export default function Application({
               {session?.temporary && page !== "Settings" && (
                 <p className="card">
                   You&apos;re using a temporary password.{" "}
-                  <a href="#Settings">Change it in Settings</a>, then create a
-                  new recovery code.
+                  <a href="#Settings">Change it in Settings</a>.
                 </p>
               )}
               {inactive && (

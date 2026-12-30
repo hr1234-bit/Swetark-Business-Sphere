@@ -18,9 +18,9 @@ export function signupMode() {
   return "closed";
 }
 
-async function auth(path: "otp" | "verify", body: object) {
+async function auth(path: "otp" | "verify", body: object, query = "") {
   const { url, key } = config();
-  return fetch(url + "/auth/v1/" + path, {
+  return fetch(url + "/auth/v1/" + path + query, {
     method: "POST",
     redirect: "error",
     cache: "no-store",
@@ -32,6 +32,17 @@ async function auth(path: "otp" | "verify", body: object) {
 
 export function sendLink(email: string) {
   return auth("otp", { email, create_user: true });
+}
+
+// The email template reads the Client IDs from this address on our own origin.
+// Its one-time link proves control of the mailbox, exactly like signup.
+export function sendResetLink(email: string, origin: string, ids: string[]) {
+  const redirect = origin + "/?reset=" + ids.join(",");
+  return auth(
+    "otp",
+    { email, create_user: true },
+    "?redirect_to=" + encodeURIComponent(redirect),
+  );
 }
 
 export async function redeemLink(hash: string) {
@@ -51,7 +62,8 @@ function signature(value: string) {
 }
 
 // A short-lived, signed proof bridges the email click and password submission.
-// This cookie grants no access to existing accounts or workspace data.
+// It opens no workspace. It can only create a login for this address, or set a
+// new password on client logins already registered to it.
 export function setProof(req: NextRequest, res: NextResponse, email: string) {
   const value = Buffer.from(
     JSON.stringify([email, Date.now() + lifetime * 1000]),

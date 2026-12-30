@@ -144,14 +144,40 @@ export function clientLogins(state: State) {
     const member = state.db.rows.find(
       (r) => r.kind === "Member" && r.id === user?.member,
     );
+    const org = organisation(state, identity);
+    // The first client login predates email signup. Its registered business
+    // email is used only until the owner issues team logins, because team
+    // leads can edit the profile. ownerEmail() then fixes the address.
+    const registered = Object.values(state.users).some(
+      (u) => u.member && u.org === org,
+    )
+      ? ""
+      : state.db.rows.find((r) => r.kind === "Organisation" && r.id === org)
+          ?.Email || "";
     return {
       id,
-      org: organisation(state, identity),
+      org,
       name: user?.member ? member?.name || "Team member" : "Owner",
-      email: member?.Email || user?.email || user?.gmail || "",
+      email: user?.member
+        ? member?.Email || ""
+        : user?.email || user?.gmail || registered,
       active: valid(state, identity),
     };
   });
+}
+export function ownerEmail(state: State, org: string) {
+  for (const login of clientLogins(state))
+    if (login.org === org && login.name === "Owner" && login.email)
+      state.users[login.id] = {
+        ...(state.users[login.id] ?? { account: "Client", hash: "" }),
+        email: login.email,
+      };
+}
+export function loginsFor(state: State, email: string) {
+  return clientLogins(state)
+    .filter((c) => c.active && c.email.toLowerCase() === email.toLowerCase())
+    .map((c) => c.id)
+    .slice(0, 10);
 }
 const catalog = ["Plan", "Template", "Function", "Challenge", "Offering"];
 export function scope(state: State, s?: Identity): DB {
