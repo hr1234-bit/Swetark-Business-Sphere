@@ -617,7 +617,7 @@ try {
   await go("Business health");
   await fill({ Month: "2027-02" });
   await btn("Save draft");
-  await see("2027-02");
+  await see("February 2027");
   await p.getByText("Resume", { exact: true }).click();
   await p.locator('form input[name=Month][value="2027-02"]').waitFor();
   await p.locator("form select").first().waitFor();
@@ -625,7 +625,7 @@ try {
     await el.selectOption("Strong");
   await btn("Submit review");
   await p.locator("main h1").filter({ hasText: "Monthly reports" }).waitFor();
-  await see("2027-02");
+  await see("February 2027");
   await go("SWOT");
   await p.getByText("Add SWOT finding").click();
   await fill({ name: "New finding", Unit: "Design", Category: "Strengths" });
