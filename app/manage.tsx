@@ -5,7 +5,7 @@ import {
   memberFields,
   memberOptions,
 } from "./registration-data";
-import { AccountTools, IssueAccess } from "./account-tools";
+import { AccountTools, ClientLogins, IssueAccess } from "./account-tools";
 import { useState } from "react";
 import { groups, Row, split, types } from "./model";
 import {
@@ -439,6 +439,14 @@ export default function Manage() {
               />
             </details>
           )}
+          {page === "Organisations" &&
+            access.session?.clients?.some((c) => !c.org) && (
+              <section className="card">
+                <h3>Registration not finished</h3>
+                <p>These people have a login but no organisation yet.</p>
+                <ClientLogins org="" />
+              </section>
+            )}
           <List
             empty="No organisations yet. They appear here when a client finishes registration."
             rows={list("Organisation").map((r) =>
@@ -460,6 +468,7 @@ export default function Manage() {
                     <Facts
                       row={list("KYO").find((x) => x.org === r.id) || {}}
                     />
+                    <ClientLogins org={r.id} />
                   </>
                 ) : (
                   <Form

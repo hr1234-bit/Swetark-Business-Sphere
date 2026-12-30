@@ -41,6 +41,7 @@ export type Credential = {
   org?: string;
   member?: string;
   recovery?: string;
+  temporary?: boolean; // Set by an admin reset until the client changes it.
   disabled?: boolean;
 };
 export type State = {
@@ -123,6 +124,34 @@ export function valid(state: State, s: Identity) {
           r.status === "Active",
       ))
   );
+}
+// Client logins an admin may help. Never includes admin accounts or secrets.
+export function clientLogins(state: State) {
+  const ids = new Set(
+    Object.keys(state.users).filter(
+      (id) => state.users[id].account === "Client",
+    ),
+  );
+  const first = process.env.SPHERE_CLIENT_ID?.trim().toUpperCase();
+  if (first) ids.add(first);
+  return [...ids].map((id) => {
+    const user = state.users[id];
+    const identity = {
+      loginId: id,
+      account: "Client" as const,
+      superAdmin: false,
+    };
+    const member = state.db.rows.find(
+      (r) => r.kind === "Member" && r.id === user?.member,
+    );
+    return {
+      id,
+      org: organisation(state, identity),
+      name: user?.member ? member?.name || "Team member" : "Owner",
+      email: member?.Email || user?.email || user?.gmail || "",
+      active: valid(state, identity),
+    };
+  });
 }
 const catalog = ["Plan", "Template", "Function", "Challenge", "Offering"];
 export function scope(state: State, s?: Identity): DB {

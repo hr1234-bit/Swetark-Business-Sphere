@@ -438,6 +438,13 @@ export default function Application({
                     : "Business overview"
                   : page}
               </h1>
+              {session?.temporary && page !== "Settings" && (
+                <p className="card">
+                  You&apos;re using a temporary password.{" "}
+                  <a href="#Settings">Change it in Settings</a>, then create a
+                  new recovery code.
+                </p>
+              )}
               {inactive && (
                 <p className="card">
                   Your membership is {company?.Membership.toLowerCase()}.

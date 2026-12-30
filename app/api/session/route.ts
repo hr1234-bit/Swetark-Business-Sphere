@@ -3,6 +3,7 @@ import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { seed } from "../../model";
 import {
+  clientLogins,
   type Identity,
   type State,
   load,
@@ -183,6 +184,8 @@ function view(state: State, s?: Session) {
     nav,
     member,
     staff,
+    clients: s.account === "Admin" ? clientLogins(state) : undefined,
+    temporary: !!user?.temporary,
     canReset: s.superAdmin && !hosted,
     db,
     readActivity: state.readActivity?.[s.loginId] ?? [],
@@ -402,6 +405,7 @@ export async function POST(req: NextRequest) {
     if (u?.recovery !== recovery) return reply(null, 401);
     u.hash = hash;
     delete u.recovery;
+    delete u.temporary;
     await persist(state);
     await revoke(loginId);
     return reply({ account: record.account });
@@ -438,6 +442,7 @@ export async function POST(req: NextRequest) {
       hash,
       account: record.account,
       recovery: undefined,
+      temporary: undefined,
     };
     await persist(latest);
     await revoke(loginId);
@@ -592,6 +597,36 @@ export async function PUT(req: NextRequest) {
       return reply({
         grant: view(latest, s),
         issued: { loginId, password, account },
+      });
+    } else if (body.action === "resetClient") {
+      if (s?.account !== "Admin" || typeof body.target !== "string")
+        return reply(null, 403);
+      if (await limited("reset:" + s.loginId, 8))
+        return reply({ error: "Too many resets. Try again in a minute." }, 429);
+      const password = randomBytes(12).toString("base64url"),
+        hash = await hashed(password);
+      const latest = await load();
+      const target = clientLogins(latest).find((c) => c.id === body.target);
+      if (!(await current(req, latest)) || !target?.active)
+        return reply(null, 403);
+      if (latest.rev !== body.rev)
+        return reply(
+          { error: "Newer changes were saved. Check the page and try again." },
+          409,
+        );
+      latest.users[target.id] = {
+        ...latest.users[target.id],
+        account: "Client",
+        hash,
+        recovery: undefined,
+        temporary: true,
+      };
+      log(latest, s, "Password reset · " + target.id, target.org, "");
+      await persist(latest);
+      await revoke(target.id);
+      return reply({
+        grant: view(latest, s),
+        issued: { loginId: target.id, password, account: "Client" },
       });
     } else if (body.action === "toggleStaff") {
       const u = state.users[body.target];

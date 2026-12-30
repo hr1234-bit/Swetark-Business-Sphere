@@ -260,6 +260,66 @@ export async function verifyOrganisation({
     true,
   );
 
+  // An admin reset ends old access without touching admin or suspended logins.
+  await login(p1, "Client", issued, changed);
+  const put = async (page, target, rev) => {
+    const grant = await (await page.request.get(base + "api/session")).json();
+    return page.request.put(base + "api/session", {
+      headers: { origin: new URL(base).origin },
+      data: {
+        action: "resetClient",
+        target,
+        loginId: grant.loginId,
+        rev: rev ?? grant.rev,
+      },
+    });
+  };
+  assert.equal((await put(p1, ids.Client)).status(), 403);
+  assert.equal(
+    (await (await p1.request.get(base + "api/session")).json()).clients,
+    undefined,
+  );
+  assert.equal((await put(p2, ids.Admin)).status(), 403);
+  assert.equal((await put(p2, ids.Super)).status(), 403);
+  assert.equal((await put(p2, "SBS-00000000")).status(), 403);
+  assert.equal((await put(p2, issued, 0)).status(), 409);
+  assert.doesNotMatch(
+    JSON.stringify(
+      (await (await p2.request.get(base + "api/session")).json()).clients,
+    ),
+    /hash|recovery|[a-f0-9]{32}:/,
+  );
+  await visit(p2, "Organisations");
+  await p2
+    .getByRole("button", { name: "Reset password for " + issued, exact: true })
+    .click();
+  const temporary = await p2.locator(".clientIdentity code").innerText();
+  assert.equal(await (await p1.request.get(base + "api/session")).json(), null);
+  await visit(p1, "Login");
+  await fill(p1, { loginId: issued, password: changed });
+  await btn(p1, "Sign in");
+  await p1.getByText("Incorrect ID or password.").waitFor();
+  await login(p1, "Client", issued, temporary);
+  await p1.getByText(/using a temporary password/).waitFor();
+  await visit(p1, "Settings");
+  const own = generateAccounts().passwords.Client;
+  await fill(p1, { old: temporary, next: own, repeat: own });
+  await btn(p1, "Change password");
+  await p1
+    .getByText(/Password updated/)
+    .first()
+    .waitFor();
+  await visit(p1, "Dashboard");
+  await p1.getByText("Business overview", { exact: true }).waitFor();
+  assert.equal(await p1.getByText(/using a temporary password/).count(), 0);
+  await logout(p1);
+  await visit(p2, "Audit log");
+  await p2
+    .getByText("Password reset · " + issued)
+    .first()
+    .waitFor();
+  note("Admin password reset, revoked access and account protection", true);
+
   await logout(p2);
   await login(p2, "Client");
   await visit(p2, "Settings");

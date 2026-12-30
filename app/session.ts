@@ -32,6 +32,14 @@ type Grant = {
   db: DB;
   rev: number;
   staff?: { id: string; disabled: boolean }[];
+  clients?: {
+    id: string;
+    org: string;
+    name: string;
+    email: string;
+    active: boolean;
+  }[];
+  temporary?: boolean;
   expires: number;
   nav: string[][];
 };

@@ -57,6 +57,90 @@ export function IssueAccess({
   );
 }
 
+export function ClientLogins({ org }: { org: string }) {
+  const { access } = useStore();
+  const [issued, set] = useState<{ loginId: string; password: string }>();
+  const [error, warn] = useState("");
+  const [busy, wait] = useState(false);
+  const logins = access.session?.clients?.filter((c) => c.org === org) ?? [];
+  if (!logins.length) return null;
+  return (
+    <div>
+      <h4>Client logins</h4>
+      {logins.map((login) => (
+        <div className="record spread" key={login.id}>
+          <div>
+            <div>
+              <strong>{login.id}</strong>
+            </div>
+            <small>
+              {[login.name, login.email].filter(Boolean).join(" · ")}
+            </small>
+          </div>
+          {login.active ? (
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={"Reset password for " + login.id}
+              onClick={async () => {
+                if (
+                  !confirm(
+                    "Reset the password for " +
+                      login.id +
+                      "? Only continue if you have confirmed who is asking. They will be signed out, and their old password and recovery code will stop working.",
+                  )
+                )
+                  return;
+                wait(true);
+                warn("");
+                set(undefined);
+                try {
+                  set(
+                    await access.commit({
+                      action: "resetClient",
+                      target: login.id,
+                    }),
+                  );
+                } catch (err) {
+                  warn(
+                    err instanceof Error
+                      ? err.message
+                      : "Could not reset the password. Try again.",
+                  );
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              Reset password
+            </button>
+          ) : (
+            <span className="pill">Suspended</span>
+          )}
+        </div>
+      ))}
+      {issued && (
+        <div className="clientIdentity" role="status">
+          <strong>Client ID · {issued.loginId}</strong>
+          <p>
+            Temporary password · <code>{issued.password}</code>
+          </p>
+          <CopyValue label="temporary password" value={issued.password} />
+          <p>
+            Give it to the client by phone or in person. It is displayed only
+            here. Ask them to change it in Settings after signing in.
+          </p>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="formError">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function AccountTools() {
   const { access } = useStore();
   const [code, setCode] = useState("");
