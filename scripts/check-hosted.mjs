@@ -15,9 +15,23 @@ const rules = {
   SPHERE_CLIENT_ID: /^SBS-\d{4}$/,
   SPHERE_CLIENT_HASH: hash,
 };
+// Describe a rejected password hash without revealing it or its exact length.
+const describe = (name) => {
+  const value = env[name];
+  if (!value) return " (missing)";
+  if (!name.endsWith("_HASH")) return " (wrong format)";
+  const text = value.trim();
+  if (hash.test(text)) return " (extra space or line break around the code)";
+  if (/[a-f0-9]{32}:[a-f0-9]{128}/.test(text))
+    return " (the code is there, with extra text around it)";
+  if (/^[a-f0-9:]{40,}$/.test(text)) return " (part of the code is missing)";
+  if (text.length < 40)
+    return " (too short: looks like a password or ID, not the code)";
+  return " (long text that is not the code)";
+};
 const problems = Object.entries(rules)
   .filter(([name, rule]) => !rule.test(env[name] || ""))
-  .map(([name]) => name + (env[name] ? " (wrong format)" : " (missing)"));
+  .map(([name]) => name + describe(name));
 if (problems.length)
   throw Error("Correct these hosted settings: " + problems.join(", "));
 if (env.SPHERE_ADMIN_ID === env.SPHERE_CLIENT_ID)
