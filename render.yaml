@@ -15,7 +15,7 @@ services:
       - key: SPHERE_BACKEND
         value: supabase
       - key: SPHERE_SIGNUP
-        value: closed
+        value: verified
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_PUBLISHABLE_KEY
