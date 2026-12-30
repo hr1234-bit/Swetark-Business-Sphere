@@ -382,7 +382,12 @@ export async function save(
   const old = byId(x.id);
   const changes: Row[] = [];
   const invalidate = new Set<string>();
-  let label = kind + " saved";
+  let label =
+    kind === "Service"
+      ? old
+        ? "Service request updated"
+        : "Service request sent"
+      : kind + " saved";
   const put = (record: Row) => {
     if (!record.id) record.id = newId(record.kind.slice(0, 3).toUpperCase());
     changes.push(record);

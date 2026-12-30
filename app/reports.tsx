@@ -1,6 +1,6 @@
 ﻿import { useState } from "react";
 import { areas, groups, quadrants, Row, split } from "./model";
-import { Facts, Form, Link, List, Title, useStore } from "./ui";
+import { Facts, Form, Link, List, Title, showDate, useStore } from "./ui";
 import { questions } from "./registration-data";
 export const completion = (r: Row = {}) =>
   Math.round(
@@ -83,6 +83,19 @@ export function QuestionFields({
     </>
   );
 }
+const sections = split(
+  "Organisation|Goals|Challenges|Capabilities|Support type|Systems|Growth|Working together",
+);
+// Offer the next quarter and the previous seven, newest first.
+function quarters(saved?: string) {
+  const now = new Date();
+  const latest = now.getFullYear() * 4 + Math.floor(now.getMonth() / 3) + 1;
+  const recent = Array.from(
+    { length: 9 },
+    (_, i) => Math.floor((latest - i) / 4) + "-Q" + (((latest - i) % 4) + 1),
+  );
+  return saved && !recent.includes(saved) ? [saved, ...recent] : recent;
+}
 export function Know() {
   const { list, save } = useStore(),
     old = list("KYO")[0] || {};
@@ -126,7 +139,7 @@ export function Know() {
               key={s[0]}
               onClick={() => step(n)}
             >
-              KYO0{n + 1} ·{" "}
+              {n + 1}. {sections[n]} ·{" "}
               {s.slice(1).filter((q) => v[q.split("/")[0]]).length}/
               {s.length - 1}
             </button>
@@ -241,7 +254,8 @@ export function Health() {
             .slice(0, 6)
             .map((x) => (
               <div key={x.id}>
-                {x.name} · {areas.filter((a) => x[a] === "Strong").length}
+                {showDate(x.name)} ·{" "}
+                {areas.filter((a) => x[a] === "Strong").length}
                 <progress
                   max={areas.length}
                   value={areas.filter((a) => x[a] === "Strong").length}
@@ -255,7 +269,14 @@ export function Health() {
           New monthly review
         </Link>
       )}
-      <List rows={reports}>
+      <List
+        empty={
+          admin
+            ? undefined
+            : "No monthly reports yet. Rate each area once a month to build a trend."
+        }
+        rows={reports}
+      >
         {(x) => (
           <>
             <Title row={x} />
@@ -317,9 +338,10 @@ export function Swot() {
         <details key={q + ":" + rows.length} className="card" open={!!current}>
           <summary>{current ? "Edit finding" : "Add SWOT finding"}</summary>
           <Form
-            fields="*Quarter:Quarter (YYYY-Q1 to Q4)|*Unit:Business unit|*Category|*name:Description|Priority|Impact|Action:Suggested action|Owner:Responsible person|Target:Target date|Progress"
+            fields="*Quarter|*Unit:Business unit|*Category|*name:Description|Priority|Impact|Action:Suggested action|Owner:Responsible person|Target:Target date|Progress"
             initial={current || { Quarter: q, Progress: "Open" }}
             options={{
+              Quarter: quarters(current?.Quarter),
               Category: quadrants,
               Priority: split("High|Medium|Low"),
               Progress: split("Open|In progress|Complete"),

@@ -17,6 +17,7 @@ import {
   profile,
   profileOptions,
   Title,
+  showDate,
   useStore,
 } from "./ui";
 import { Plans } from "./public";
@@ -24,6 +25,7 @@ function ChairWork({ chair }: { chair: Row }) {
   const { list, save } = useStore();
   const tasks = list("Task").filter((t) => t.Chair === chair.id);
   const done = tasks.filter((t) => t.status === "Completed").length;
+  const people = new Set(tasks.map((t) => t.Owner)).size;
   const taskForm = (task?: Row) => (
     <Form
       fields="*name:Task|*Owner:Assigned professional|Target:Due date|Outputs:Expected output|Measure:Quality measure|Result:Actual result|*status:Progress"
@@ -51,8 +53,8 @@ function ChairWork({ chair }: { chair: Row }) {
   return (
     <div>
       <p>
-        {done} of {tasks.length} tasks completed ·{" "}
-        {new Set(tasks.map((t) => t.Owner)).size} assigned professionals
+        {done} of {tasks.length} tasks completed · {people} assigned{" "}
+        {people === 1 ? "professional" : "professionals"}
       </p>
       {tasks.length > 0 && <progress value={done} max={tasks.length} />}
       <details key={tasks.length}>
@@ -87,7 +89,11 @@ function Manager({
     kind === "Chair" && id ? list(kind).find((c) => c.id === id) : undefined;
   const editor = (r?: Row) => (
     <details key={r ? JSON.stringify(r) : list(kind).length}>
-      <summary>{r ? "Edit record" : "+ Add " + kind.toLowerCase()}</summary>
+      <summary>
+        {r
+          ? "Edit details"
+          : "+ Add " + (kind === "Member" ? "team member" : kind.toLowerCase())}
+      </summary>
       <Form
         fields={fields}
         initial={r}
@@ -226,7 +232,10 @@ export default function Manage() {
               {list("Plan").find((p) => p.name === company.Plan)?.Reports ||
                 "Confirm with Swetark"}
             </p>
-            <p>Renewal · {company.Renewal || "To be confirmed"}</p>
+            <p>
+              Renewal ·{" "}
+              {company.Renewal ? showDate(company.Renewal) : "To be confirmed"}
+            </p>
           </article>
           <Plans />
         </>
@@ -360,8 +369,8 @@ export default function Manage() {
             <article className="card">
               <h3>Request support</h3>
               <p>
-                Requests stay in this workspace. No external provider is
-                contacted.
+                Swetark reviews each request. The status, target date and
+                updates appear below.
               </p>
               <Form
                 key={list("Service").length}
@@ -370,18 +379,25 @@ export default function Manage() {
                 initial={{
                   name: list("Offering").find((x) => x.id === id)?.name || "",
                 }}
-                submit="Save request"
+                submit="Send request"
                 onSave={(v) =>
                   save(
                     [{ ...v, kind: "Service", status: "Submitted" }],
-                    "Service request saved",
+                    "Service request sent",
                     "Service requests",
                   )
                 }
               />
             </article>
           )}
-          <List rows={list("Service")}>
+          <List
+            empty={
+              admin
+                ? undefined
+                : "No requests yet. Choose a service above to send your first one."
+            }
+            rows={list("Service")}
+          >
             {(r) => (
               <>
                 <Title row={r} />

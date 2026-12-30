@@ -1,7 +1,7 @@
 import { briefFor } from "./briefs";
 import { useState } from "react";
 import { active, demo, Row, split, stages, training, types } from "./model";
-import { Facts, Form, Link, List, Title, useStore, uid } from "./ui";
+import { Facts, Form, Link, List, Title, showDate, useStore, uid } from "./ui";
 const preferences = {
   Type: types,
   Mode: split("Remote|Hybrid|On-site"),
@@ -9,7 +9,18 @@ const preferences = {
   Priority: split("Normal|High|Urgent"),
 };
 export function Requirements() {
-  const { id, page, admin, list, company, save } = useStore();
+  const { id, page, admin, list, company, save, access } = useStore();
+  // Clients see who acted without staff login IDs.
+  const actor = (value = "") => {
+    const [account, login] = value.split(" · ");
+    return admin
+      ? value
+      : account === "Admin"
+        ? "Swetark"
+        : login === access.session?.loginId
+          ? "You"
+          : "Team member " + (login || "");
+  };
   const reqs = list("Requirement"),
     r = reqs.find((x) => x.id === id);
   if (page === "New requirement" && !admin) {
@@ -142,6 +153,11 @@ export function Requirements() {
           </Link>
         )}
         <List
+          empty={
+            admin
+              ? undefined
+              : "No requirements yet. Choose New requirement to describe the first role you need."
+          }
           rows={reqs.filter(
             (x) =>
               page !== "Matching" ||
@@ -267,7 +283,7 @@ export function Requirements() {
           .filter((x) => x.link === id)
           .map((x) => (
             <p key={x.id}>
-              {x.When} · {x.Actor} · {x.name}
+              {showDate(x.When)} · {actor(x.Actor)} · {x.name}
             </p>
           ))}
         <small>Initial record · {r.id}</small>
@@ -282,7 +298,7 @@ function Matching({ r, recs }: { r: Row; recs: Row[] }) {
     <section>
       <h2>Candidate matching</h2>
       <p>
-        Fictional profiles are ordered by matching criteria. Check availability,
+        Profiles are ordered by matching criteria. Check availability,
         qualifications and skill gaps before recommending anyone.
       </p>
       <input
@@ -358,10 +374,12 @@ export function Recommendations({ request }: { request?: Row }) {
     <>
       <h3>Candidate recommendations</h3>
       <p>
-        These profiles are fictional. Selections stay in your workspace. Confirm
-        availability before making an offer.
+        Swetark reviewed these profiles against your requirement. Shortlisting
+        and selecting records your choice here. No offer is sent, so confirm
+        availability first.
       </p>
       <List
+        empty="No candidates yet. After you submit a requirement, Swetark reviews it and adds suitable candidates here."
         rows={list("Recommendation").filter(
           (x) => !request || x.link === request.id,
         )}
@@ -465,11 +483,15 @@ export function Referrals() {
   return (
     <>
       <p>
-        This is a fictional training workflow. START is not connected. Only
-        interested, preliminarily selected participants who consent may enter
-        training. Selection is never guaranteed.
+        Swetark may refer a requirement to START training when available
+        candidates cannot fill it. Swetark enters each update by hand.
+        Participants must be interested, provisionally selected and give
+        consent. Selection is never guaranteed.
       </p>
-      <List rows={list("Referral").filter((x) => !id || x.link === id)}>
+      <List
+        empty="No referrals yet. You don't need to do anything here unless Swetark refers one of your requirements."
+        rows={list("Referral").filter((x) => !id || x.link === id)}
+      >
         {(x) => {
           const n = training.indexOf(x.status),
             r = list("Requirement").find((a) => a.id === x.link)!;
@@ -572,7 +594,10 @@ export function Referrals() {
 export function Engagements() {
   const { list, save, admin } = useStore();
   return (
-    <List rows={list("Engagement")}>
+    <List
+      empty="No engagements yet. One appears here when you confirm a candidate."
+      rows={list("Engagement")}
+    >
       {(e) => {
         const r = list("Requirement").find((x) => x.id === e.link)!;
         return (

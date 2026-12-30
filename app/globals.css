@@ -383,8 +383,20 @@ dd {
 progress {
   display: block;
   width: 100%;
-  accent-color: var(--primary);
+  height: 7px;
   margin: 16px 0;
+  border: 0;
+  appearance: none;
+  background: #e6e6e6;
+}
+progress::-webkit-progress-bar {
+  background: #e6e6e6;
+}
+progress::-webkit-progress-value {
+  background: #111;
+}
+progress::-moz-progress-bar {
+  background: #111;
 }
 .quadrant {
   border-top: 4px solid #111111;

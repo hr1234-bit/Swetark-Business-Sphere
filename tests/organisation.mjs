@@ -178,7 +178,7 @@ export async function verifyOrganisation({
   await visit(p2, "Service requests");
   await p2.locator("form select").first().selectOption({ index: 1 });
   await fill(p2, { Notes: "Audit service across browsers" });
-  await btn(p2, "Save request");
+  await btn(p2, "Send request");
   await p2
     .locator("article dd")
     .filter({ hasText: "Audit service across browsers" })

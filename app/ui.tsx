@@ -32,6 +32,65 @@ export function useStore() {
 export function uid(prefix: string) {
   return prefix + "-" + crypto.randomUUID().slice(0, 8).toUpperCase();
 }
+// Show stored dates the way people read them. Other text is returned as is.
+export function showDate(value: string) {
+  const style: Intl.DateTimeFormatOptions | undefined = /^\d{4}-\d\d$/.test(
+    value,
+  )
+    ? { month: "long", year: "numeric" }
+    : /^\d{4}-\d\d-\d\d$/.test(value)
+      ? { day: "numeric", month: "short", year: "numeric" }
+      : /^\d{4}-\d\d-\d\dT/.test(value)
+        ? { dateStyle: "medium", timeStyle: "short" }
+        : undefined;
+  if (!style) return value;
+  const date = new Date(
+    value.length === 7
+      ? value + "-01T00:00:00"
+      : value.length === 10
+        ? value + "T00:00:00"
+        : value,
+  );
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString("en-IN", style);
+}
+const factLabels: Row = {
+  Years: "Experience in years",
+  Mode: "Work preference",
+  Quantity: "Professionals required",
+  Preferred: "Preferred skills",
+  Employment: "Employment preference",
+  Hours: "Working hours",
+  Start: "Start date",
+  Target: "Target date",
+  Outputs: "Expected outputs",
+  Capacity: "Existing capacity",
+  Additional: "Additional capacity",
+  Workload: "Monthly workload",
+  Peak: "Peak workload",
+  Backup: "Replacement and backup",
+  Schedule: "Shift details",
+  Unit: "Business unit",
+  Owner: "Responsible person",
+  Action: "Suggested action",
+  Measure: "Quality measure",
+  Result: "Actual result",
+  Login: "Client ID",
+  Gaps: "Competency gaps",
+  Training: "Training needs",
+  Size: "Organisation size",
+  Activity: "Business activity",
+  Contact: "Contact person",
+  Mobile: "Mobile number",
+  "Check Availability": "Availability",
+};
+function factLabel(key: string) {
+  return (
+    factLabels[key] ||
+    (key.startsWith("Check ") ? key.slice(6) + " match" : key)
+  );
+}
 export function CopyValue({ value, label }: { value: string; label: string }) {
   const [feedback, setFeedback] = useState("");
   return (
@@ -105,8 +164,8 @@ export function Facts({ row }: { row: Row }) {
         )
         .map(([k, v]) => (
           <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
+            <dt>{factLabel(k)}</dt>
+            <dd>{showDate(v)}</dd>
           </div>
         ))}
     </dl>
@@ -122,9 +181,9 @@ export function Title({ row }: { row: Row }) {
           {admin && row.org
             ? " · " + list("Organisation").find((o) => o.id === row.org)?.name
             : ""}{" "}
-          {row.link}
+          {admin && row.link}
         </small>
-        <h3>{row.name}</h3>
+        <h3>{showDate(row.name)}</h3>
       </div>
       {row.status && <span className="pill">{row.status}</span>}
     </div>
@@ -132,9 +191,11 @@ export function Title({ row }: { row: Row }) {
 }
 export function List({
   rows,
+  empty = "No records yet.",
   children,
 }: {
   rows: Row[];
+  empty?: string;
   children: (r: Row) => ReactNode;
 }) {
   const { id, admin, list } = useStore();
@@ -222,7 +283,7 @@ export function List({
           <p>
             {q || status || org
               ? "No records match these filters. Try a different name or clear the filters."
-              : "No records yet."}
+              : empty}
           </p>
         </div>
       )}

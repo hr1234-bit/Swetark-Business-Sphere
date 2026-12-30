@@ -30,7 +30,15 @@ import {
 } from "lucide-react";
 import { useSession } from "./session";
 import { active, DB, Row, seed, split } from "./model";
-import { BackHome, Brand, Context, Link, Title, useStore } from "./ui";
+import {
+  BackHome,
+  Brand,
+  Context,
+  Link,
+  Title,
+  showDate,
+  useStore,
+} from "./ui";
 import Intro from "./intro";
 import { publicOnly } from "./site-mode";
 import { companyPages } from "./header";
@@ -589,7 +597,10 @@ function Overview() {
                 : [
                     company.Industry,
                     company.City,
-                    company.Plan && company.Plan + " membership",
+                    company.Plan &&
+                      company.Plan +
+                        " plan, membership " +
+                        company.Membership.toLowerCase(),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -731,16 +742,20 @@ function Overview() {
                 <>
                   <h3>Know Your Business · {pct}%</h3>
                   <progress max={100} value={pct} />
-                  <Link to="Know Your Business">Continue profile</Link>
+                  <Link to="Know Your Business">Continue answers</Link>
                   <p>
                     Active chair assignments ·{" "}
                     {jobs.filter((j) => j.Chair && active(j)).length}
                   </p>
                   <p>
-                    Monthly health · {reports[0]?.name || "Due"} ·{" "}
-                    {reports[0]?.status || "Start review"}
+                    Monthly health ·{" "}
+                    {reports[0]
+                      ? showDate(reports[0].name) + " · " + reports[0].status
+                      : "Not started"}
                   </p>
-                  <p>Quarterly SWOT · {list("SWOT")[0]?.Quarter || "Due"}</p>
+                  <p>
+                    Quarterly SWOT · {list("SWOT")[0]?.Quarter || "Not started"}
+                  </p>
                   <small>
                     Next monthly review ·{" "}
                     {new Date(

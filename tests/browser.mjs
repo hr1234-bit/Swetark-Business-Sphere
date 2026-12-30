@@ -558,7 +558,7 @@ try {
   await go("Growth opportunities");
   await p.getByText("Request service", { exact: true }).first().click();
   await fill({ Notes: "Review headcount" });
-  await btn("Save request");
+  await btn("Send request");
   await p
     .locator("article dd")
     .filter({ hasText: "Review headcount" })
