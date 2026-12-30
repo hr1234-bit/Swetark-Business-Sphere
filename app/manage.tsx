@@ -213,9 +213,9 @@ export default function Manage() {
       return (
         <>
           <p>
-            Issue a Client ID to each active team member. Team leads can also
-            manage the organisation profile and team. Suspend a member to block
-            their access.
+            Issue a login to each active team member. They sign in with their
+            email. Team leads can also manage the organisation profile and team.
+            Suspend a member to block their access.
           </p>
           <Manager
             kind="Member"

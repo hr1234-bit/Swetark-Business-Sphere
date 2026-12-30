@@ -5,7 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DB, Row } from "./model";
 import type { Registration } from "./registration-data";
 export type Account = "Client" | "Admin";
-type Issued = { loginId: string; password: string; account: Account };
+type Issued = {
+  loginId: string;
+  password: string;
+  account: Account;
+  email?: string;
+};
 export async function recoveryRequest(payload: Record<string, string>) {
   const res = await fetch(endpoint, {
     method: "POST",
@@ -267,7 +272,7 @@ export function useSession() {
         throw Error("Your email verification expired. Request a new link.");
       }
       if ("action" in credentials && response.status === 409)
-        throw Error("This email already has a Client ID. Please sign in.");
+        throw Error("This email already has an account. Please sign in.");
       if ("action" in credentials && response.status === 403)
         throw Error("New registrations are currently closed.");
       if ("action" in credentials && response.status === 422)
@@ -276,15 +281,19 @@ export function useSession() {
         throw Error(
           response.status === 400
             ? "Use at least 10 characters for your password."
-            : "Could not create an ID. Please try again.",
+            : "Could not create your account. Please try again.",
         );
       if (response.status === 401 || response.status === 400)
-        throw Error("Incorrect ID or password.");
+        throw Error(
+          "loginId" in credentials && credentials.loginId.includes("@")
+            ? "Incorrect email or password."
+            : "Incorrect ID or password.",
+        );
       if (response.status === 403)
         throw Error(
           credentials.expectedAccount === "Admin"
             ? "Use an Admin ID to continue."
-            : "Use a Client ID to continue.",
+            : "Use a client account to continue.",
         );
       throw Error("Sign-in is unavailable. Please try again.");
     }

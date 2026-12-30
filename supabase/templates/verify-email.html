@@ -2,20 +2,18 @@
   <p style="margin:0;letter-spacing:3px;font-size:12px;font-weight:700">SWETARK</p>
   <p style="margin:0;font-size:24px;font-weight:700">BusinessSphere</p>
   {{ if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}
-  <h1 style="font-size:25px;margin:32px 0 12px">Your Client ID and password reset</h1>
-  <p>Your Client ID is:</p>
-  <p style="margin:12px 0;padding:12px 16px;border:1px solid #ddd;border-radius:6px;font-size:20px;font-weight:700">{{ slice .RedirectTo (len (printf "%s/?reset=" .SiteURL)) }}</p>
-  <p>Open this one-time link to choose a new password. If you remember your password, sign in with the Client ID above.</p>
+  <h1 style="font-size:25px;margin:32px 0 12px">Choose a new password</h1>
+  <p>Open this one-time link to choose a new password for <strong>{{ .Email }}</strong>. You sign in with this email address.</p>
   <p style="margin:28px 0">
     <a href="{{ .SiteURL }}/#reset-password={{ .TokenHash }}" style="display:inline-block;background:#121212;color:white;border-radius:6px;text-decoration:none;font-weight:700;padding:12px 20px">Choose a new password</a>
   </p>
-  <p style="font-size:14px;color:#555">If you didn't request this, ignore this email and your password stays the same. Please don't forward this link.</p>
+  <p style="font-size:14px;color:#555">Your client reference is {{ slice .RedirectTo (len (printf "%s/?reset=" .SiteURL)) }}. If you didn't request this, ignore this email and your password stays the same. Please don't forward this link.</p>
   {{ else }}
   <h1 style="font-size:25px;margin:32px 0 12px">Verify your email address</h1>
-  <p>Open this one-time link to confirm your email and choose a password for your Client ID.</p>
+  <p>Open this one-time link to confirm your email and create your BusinessSphere account.</p>
   <p style="margin:28px 0">
     <a href="{{ .SiteURL }}/#verify-email={{ .TokenHash }}" style="display:inline-block;background:#121212;color:white;border-radius:6px;text-decoration:none;font-weight:700;padding:12px 20px">Verify email address</a>
   </p>
-  <p style="font-size:14px;color:#555">If you didn't request a Client ID, ignore this email. Please don't forward this link.</p>
+  <p style="font-size:14px;color:#555">If you didn't request an account, ignore this email. Please don't forward this link.</p>
   {{ end }}
 </div>

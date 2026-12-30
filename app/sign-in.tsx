@@ -43,6 +43,8 @@ export default function SignIn() {
   // Admins keep a one-time code. Hosted clients use their email instead.
   const byEmail = recovery && id !== "admin" && emailReset !== false;
   const account = admin ? "Admin" : "Client";
+  // Administrators, and accounts on an offline test server, use an ID.
+  const byId = admin || recovery || emailReset === false;
   const brief =
     requested === "Login" || registration ? briefFor(id) : undefined;
   const [creating, setCreating] = useState(registration);
@@ -64,7 +66,7 @@ export default function SignIn() {
     : recovery
       ? "Forgot password"
       : !session && creating
-        ? "Create your " + account + " ID"
+        ? "Create your account"
         : admin
           ? "Admin login"
           : brief
@@ -178,13 +180,15 @@ export default function SignIn() {
                 ? mode === "verified"
                   ? sendLink
                     ? "Enter your personal or work email. Open the link we send you to continue."
-                    : "Email verified. Choose a password to create your Client ID."
+                    : "Email verified. Choose a password to create your account."
                   : "Use a personal or work email. Save your ID and recovery code on the next screen."
                 : admin
                   ? "Enter your Admin ID and password to open the admin dashboard."
                   : brief
-                    ? "Use your " + account + " ID to edit this requirement."
-                    : "Enter your Client ID and password to open your workspace."}
+                    ? "Sign in to edit this requirement."
+                    : byId
+                      ? "Enter your Client ID and password to open your workspace."
+                      : "Enter your email and password to open your workspace."}
           </p>
           <form
             className={s.form}
@@ -307,17 +311,22 @@ export default function SignIn() {
             {!creating && (
               <div>
                 <label htmlFor="workspace-id">
-                  {recovery ? "Account ID" : account + " ID"}
+                  {recovery
+                    ? "Account ID"
+                    : byId
+                      ? account + " ID"
+                      : "Email address"}
                 </label>
                 <input
                   id="workspace-id"
+                  type={byId ? "text" : "email"}
                   enterKeyHint="next"
                   name="loginId"
                   autoComplete="username"
                   required
                   autoCapitalize="none"
                   spellCheck={false}
-                  maxLength={64}
+                  maxLength={254}
                   disabled={busy}
                   aria-invalid={!!error}
                 />
@@ -449,7 +458,7 @@ export default function SignIn() {
                       ? sentTo
                         ? "Resend verification link"
                         : "Send verification link"
-                      : "Create " + account + " ID"
+                      : "Create account"
                     : "Sign in"}
               <ArrowRight size={17} />
             </button>
@@ -459,9 +468,7 @@ export default function SignIn() {
               className={s.forgot}
               href={"#Forgot%20password" + (admin ? "/admin" : "")}
             >
-              {emailReset && !admin
-                ? "Forgot password or Client ID?"
-                : "Forgot password?"}
+              Forgot password?
             </a>
           )}
           {!admin &&
@@ -481,7 +488,7 @@ export default function SignIn() {
                     revealForm();
                   }}
                 >
-                  {creating ? "Sign in" : "Create " + account + " ID"}
+                  {creating ? "Sign in" : "Create account"}
                 </button>
               </div>
             )}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { CopyValue, Link, useStore } from "./ui";
+import { Link, useStore } from "./ui";
 import { emailError, emailPattern } from "./email";
 import s from "./sign-in.module.css";
 
@@ -13,7 +13,7 @@ async function post(body: object) {
   return response.status;
 }
 
-// Clients receive their Client ID and a one-time link by email.
+// Clients receive a one-time link by email.
 export default function ResetByEmail() {
   const {
     access: { emailReset, reset, setReset, resetError, setResetError },
@@ -46,7 +46,7 @@ export default function ResetByEmail() {
   if (emailReset === undefined)
     return (
       <>
-        <h1>Forgot password or Client ID</h1>
+        <h1>Forgot password</h1>
         <p role="status">One moment…</p>
       </>
     );
@@ -54,15 +54,14 @@ export default function ResetByEmail() {
     return (
       <>
         <h1>Password changed</h1>
-        <p aria-live="polite">Sign in with your Client ID and new password.</p>
+        <p aria-live="polite">Sign in with your email and new password.</p>
         <p>
-          Client ID · <strong>{reset.done}</strong>
+          Email · <strong>{reset.email}</strong>
         </p>
         <div className={s.actions}>
           <Link primary to="Login">
             Sign in
           </Link>
-          <CopyValue value={reset.done} label="ID" />
         </div>
       </>
     );
@@ -84,7 +83,9 @@ export default function ResetByEmail() {
             if (password.trim().length < 10)
               return setError("Use at least 10 characters for your password.");
             if (password.toUpperCase().includes(id))
-              return setError("Leave your Client ID out of the password.");
+              return setError(
+                "Leave your client reference out of the password.",
+              );
             if (password !== form.get("confirmPassword"))
               return setError("Passwords do not match. Please try again.");
             void run(async () => {
@@ -107,9 +108,17 @@ export default function ResetByEmail() {
             });
           }}
         >
-          <div>
-            <label htmlFor="reset-id">Client ID</label>
-            {reset.logins.length > 1 ? (
+          <input
+            type="email"
+            name="username"
+            autoComplete="username"
+            readOnly
+            hidden
+            value={reset.email}
+          />
+          {reset.logins.length > 1 && (
+            <div>
+              <label htmlFor="reset-id">Account to change</label>
               <select
                 id="reset-id"
                 name="loginId"
@@ -120,16 +129,8 @@ export default function ResetByEmail() {
                   <option key={login}>{login}</option>
                 ))}
               </select>
-            ) : (
-              <input
-                id="reset-id"
-                name="loginId"
-                autoComplete="username"
-                readOnly
-                value={id}
-              />
-            )}
-          </div>
+            </div>
+          )}
           <div>
             <label htmlFor="reset-password">New password</label>
             <div className={s.password}>
@@ -172,10 +173,10 @@ export default function ResetByEmail() {
     );
   return (
     <>
-      <h1>Forgot password or Client ID</h1>
+      <h1>Forgot password</h1>
       <p>
-        Enter the email you registered with. We&apos;ll send your Client ID and
-        a link to choose a new password.
+        Enter the email you registered with. We&apos;ll send you a link to
+        choose a new password.
       </p>
       <form
         className={s.form}

@@ -20,7 +20,7 @@ export async function checkSignupLayouts(browser, base) {
     const check = async () => {
       await page
         .getByRole("heading", {
-          name: "Create your Client ID",
+          name: "Create your account",
           level: 1,
         })
         .waitFor();
@@ -34,7 +34,7 @@ export async function checkSignupLayouts(browser, base) {
         ),
         size + " overflow",
       );
-      const submit = await button("Create Client ID").boundingBox();
+      const submit = await button("Create account").boundingBox();
       assert(submit.height >= 44, size + " submit size");
       if (height >= 568)
         assert(
@@ -72,7 +72,7 @@ export async function checkSignupLayouts(browser, base) {
         await page.getByText(/Organisation login|Organisation ID/).count(),
         0,
       );
-      await activate(button("Create Client ID"));
+      await activate(button("Create account"));
       await check();
     } finally {
       await page.close();

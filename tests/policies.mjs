@@ -32,6 +32,15 @@ grant usage on schema auth to authenticated;`);
         db.exec("select * from " + name),
         /permission denied/,
       );
+    const { rows: views } = await db.query(
+      "select viewname from pg_views where schemaname='public'",
+    );
+    assert(views.length >= 10);
+    for (const { viewname } of views)
+      await assert.rejects(
+        db.exec("select * from " + viewname),
+        /permission denied/,
+      );
     await db.exec("reset role");
   }
   await db.exec("set role service_role");

@@ -304,13 +304,13 @@ try {
   await checkCover();
   assert.equal(await p.locator('main a[href="#Register"]').count(), 0);
   await p.locator("header a[href='#Register']").click();
-  await see("Create your Client ID");
+  await see("Create your account");
   assert(await adminLogin.isVisible());
   await p.screenshot({ path: "tests/site-create.png" });
   await btn("Sign in");
   await loginId.waitFor();
   await authenticate("Admin");
-  await see("Use a Client ID to continue.");
+  await see("Use a client account to continue.");
   await authenticate("Client");
   await see("Business overview");
   await btn("Sign out");
@@ -376,7 +376,7 @@ try {
   await btn("Hide confirmed password");
   await signupEmail.fill("first+signup@New-Firm.co.in");
   await fill({ password: testPW, confirmPassword: testPW });
-  await btn("Create Client ID");
+  await btn("Create account");
   await see("Register your organisation");
   assert.equal(
     await p.locator("[name=Email]").inputValue(),
@@ -638,11 +638,11 @@ try {
   await btn("Sign out");
   await loginId.waitFor();
   await go("Login/accounts");
-  await btn("Create Client ID");
+  await btn("Create account");
   const labPassword = generateAccounts().passwords.Client;
   await fill({ Email: "accounts@lab-company.in" });
   await fill({ password: labPassword, confirmPassword: labPassword });
-  await btn("Create Client ID");
+  await btn("Create account");
   await see("Register your organisation");
   const labId = await p.locator(".clientIdentity h3").innerText();
   await registerProfile("Fictional Labs");
@@ -752,8 +752,8 @@ try {
   }
   await btn("Sign out");
   await see("Welcome back");
-  await btn("Create Client ID");
-  await see("Create your Client ID");
+  await btn("Create account");
+  await see("Create your account");
   await p.screenshot({ path: "tests/site-createmobile.png" });
   const newPassword = generateAccounts().passwords.Client;
   await fill({
@@ -761,13 +761,13 @@ try {
     password: "short",
     confirmPassword: "short",
   });
-  await btn("Create Client ID");
+  await btn("Create account");
   await see("Use at least 10 characters for your password.");
   await password.fill(newPassword);
-  await btn("Create Client ID");
+  await btn("Create account");
   await see("Passwords do not match. Please try again.");
   await fill({ confirmPassword: newPassword });
-  await btn("Create Client ID");
+  await btn("Create account");
   await see("Register your organisation");
   const issued = await p.locator(".clientIdentity h3").innerText();
   assert.match(issued, /^SBS-\d{8}$/);

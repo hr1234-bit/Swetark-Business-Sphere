@@ -407,6 +407,7 @@ export async function POST(req: NextRequest) {
       ...state.users[id],
       account: "Client",
       hash,
+      email: state.users[id]?.member ? undefined : email,
       recovery: undefined,
       temporary: undefined,
     };
@@ -445,8 +446,8 @@ export async function POST(req: NextRequest) {
       loginId = issue(state);
     if (
       mode === "verified" &&
-      Object.values(state.users).some(
-        (u) => u.email?.toLowerCase() === email.toLowerCase(),
+      clientLogins(state).some(
+        (c) => c.email.toLowerCase() === email.toLowerCase(),
       )
     )
       return reply(null, 409);
@@ -463,14 +464,30 @@ export async function POST(req: NextRequest) {
   if (
     typeof body.loginId !== "string" ||
     !body.loginId.trim() ||
-    body.loginId.length > 64
+    body.loginId.length > 254
   )
     return reply(null, 400);
-  const loginId = body.loginId.trim().toUpperCase();
-  const before = await load(),
-    record = lookup(before, loginId);
-  const key = record ? "login:" + loginId : "unknown";
-  if (await limited(key, 8)) return reply(null, 429);
+  const before = await load();
+  // Clients sign in with their email. Saved sessions still use the Client ID.
+  const email = body.action ? "" : normalizeEmail(body.loginId);
+  const choices = email ? loginsFor(before, email) : [];
+  let loginId = choices[0] || body.loginId.trim().toUpperCase();
+  let record = lookup(before, loginId);
+  if (
+    hosted &&
+    !body.action &&
+    !email &&
+    clientLogins(before).some((c) => c.id === loginId && c.email)
+  )
+    record = undefined;
+  const key = record ? "login:" + (email.toLowerCase() || loginId) : "unknown";
+  if (await limited(key, record ? 8 : 30)) return reply(null, 429);
+  // One person can own a company and also belong to another team.
+  for (const id of choices.slice(1)) {
+    if (await matches(password, record?.hash)) break;
+    loginId = id;
+    record = lookup(before, id);
+  }
   if (
     hosted &&
     record?.account === "Client" &&
@@ -500,7 +517,7 @@ export async function POST(req: NextRequest) {
   }
   if (!(await matches(password, record?.hash)) || !record)
     return reply(null, 401);
-  const state = await load();
+  let state = await load();
   const identity = {
     loginId,
     account: record.account,
@@ -564,6 +581,15 @@ export async function POST(req: NextRequest) {
     return reply(null, 401);
   if (body.expectedAccount !== record.account) return reply(null, 403);
   attempts.delete(key);
+  if (hosted && email && !state.users[loginId]?.email) {
+    // Fix the first owner's login email, so a later profile edit cannot move it.
+    try {
+      ownerEmail(state, organisation(state, identity));
+      if (state.users[loginId]?.email) await persist(state);
+    } catch {
+      state = await load();
+    }
+  }
   return openSession(req, state, identity);
 }
 export async function PUT(req: NextRequest) {
@@ -663,6 +689,26 @@ export async function PUT(req: NextRequest) {
             member.status !== "Active"))
       )
         return reply(null, 403);
+      const email = normalizeEmail(member?.Email);
+      if (hosted && !staff) {
+        if (!email)
+          return reply(
+            { error: "Add a valid email for this member first." },
+            422,
+          );
+        if (
+          clientLogins(latest).some(
+            (c) => c.email.toLowerCase() === email.toLowerCase(),
+          )
+        )
+          return reply(
+            {
+              error:
+                "This email already has a login. Use a different email for this member.",
+            },
+            409,
+          );
+      }
       const account = staff ? "Admin" : "Client";
       const loginId = staff
         ? "STAFF-" + randomBytes(8).toString("hex").toUpperCase()
@@ -685,7 +731,12 @@ export async function PUT(req: NextRequest) {
       await persist(latest);
       return reply({
         grant: view(latest, s),
-        issued: { loginId, password, account },
+        issued: {
+          loginId,
+          password,
+          account,
+          email: hosted && !staff ? email : undefined,
+        },
       });
     } else if (body.action === "resetClient") {
       if (s?.account !== "Admin" || typeof body.target !== "string")
@@ -715,7 +766,12 @@ export async function PUT(req: NextRequest) {
       await revoke(target.id);
       return reply({
         grant: view(latest, s),
-        issued: { loginId: target.id, password, account: "Client" },
+        issued: {
+          loginId: target.id,
+          password,
+          account: "Client",
+          email: hosted ? target.email : undefined,
+        },
       });
     } else if (body.action === "toggleStaff") {
       const u = state.users[body.target];

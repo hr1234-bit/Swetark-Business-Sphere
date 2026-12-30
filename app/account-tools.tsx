@@ -14,6 +14,7 @@ export function IssueAccess({
     loginId: string;
     password: string;
     account: string;
+    email?: string;
   }>();
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
@@ -27,9 +28,12 @@ export function IssueAccess({
             wait(true);
             try {
               set(await access.commit({ action: "provision", member }));
-            } catch {
+            } catch (err) {
+              const reason = err instanceof Error ? err.message : "";
               warn(
-                "Could not issue access. Check that this member is active and refresh the page.",
+                reason.includes("email")
+                  ? reason
+                  : "Could not issue access. Check that this member is active and refresh the page.",
               );
             } finally {
               wait(false);
@@ -41,7 +45,9 @@ export function IssueAccess({
       ) : (
         <div className="clientIdentity">
           <strong>
-            {issued.account} ID · {issued.loginId}
+            {issued.email
+              ? "Login email · " + issued.email
+              : issued.account + " ID · " + issued.loginId}
           </strong>
           <p>
             Initial password · <code>{issued.password}</code>
@@ -59,7 +65,11 @@ export function IssueAccess({
 
 export function ClientLogins({ org }: { org: string }) {
   const { access } = useStore();
-  const [issued, set] = useState<{ loginId: string; password: string }>();
+  const [issued, set] = useState<{
+    loginId: string;
+    password: string;
+    email?: string;
+  }>();
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   const logins = access.session?.clients?.filter((c) => c.org === org) ?? [];
@@ -121,7 +131,11 @@ export function ClientLogins({ org }: { org: string }) {
       ))}
       {issued && (
         <div className="clientIdentity" role="status">
-          <strong>Client ID · {issued.loginId}</strong>
+          <strong>
+            {issued.email
+              ? "Login email · " + issued.email
+              : "Client ID · " + issued.loginId}
+          </strong>
           <p>
             Temporary password · <code>{issued.password}</code>
           </p>
@@ -234,19 +248,15 @@ export function AccountTools() {
       </div>
       {byEmail && (
         <div className="card">
-          <h3>Password reset</h3>
+          <h3>Sign-in email</h3>
           {session.resetEmail ? (
             <p>
-              Forgot your password or Client ID? Choose{" "}
-              <strong>Forgot password or Client ID</strong> on the sign-in page.
-              We&apos;ll email your ID and a reset link to{" "}
-              <strong>{session.resetEmail}</strong>.
+              You sign in with <strong>{session.resetEmail}</strong>. If you
+              forget your password, choose <strong>Forgot password?</strong> on
+              the sign-in page and we&apos;ll send a reset link to this email.
             </p>
           ) : (
-            <p>
-              No email is saved for this login. Contact Swetark to add one, so
-              you can reset your password yourself.
-            </p>
+            <p>No email is saved for this login. Contact Swetark to add one.</p>
           )}
         </div>
       )}

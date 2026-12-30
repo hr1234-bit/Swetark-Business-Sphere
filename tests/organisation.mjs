@@ -64,12 +64,12 @@ export async function verifyOrganisation({
   await p1.screenshot({ path: "tests/site-organisation.png" });
   await p1.setViewportSize({ width: 375, height: 840 });
   await p1.screenshot({ path: "tests/site-orgmobile.png" });
-  await btn(p1, "Create Client ID");
+  await btn(p1, "Create account");
   await p1.getByLabel("Confirm password").waitFor();
   await fill(p1, { Email: "director@paperworks.in" });
   const pass = generateAccounts().passwords.Client;
   await fill(p1, { password: pass, confirmPassword: pass });
-  await btn(p1, "Create Client ID");
+  await btn(p1, "Create account");
   const issued = await p1.locator(".clientIdentity h3").innerText();
   const code = await p1.locator(".recoveryCode").innerText();
   assert(code.length >= 20);

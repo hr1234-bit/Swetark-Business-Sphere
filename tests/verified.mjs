@@ -114,10 +114,10 @@ try {
   await p.reload();
   await field("password").fill(password);
   await field("confirmPassword").fill(password);
-  await click("Create Client ID");
+  await click("Create account");
   const id = await p.locator(".clientIdentity h3").innerText();
   assert.equal(await p.locator(".recoveryCode").count(), 0);
-  await p.getByText("If you forget either").waitFor();
+  await p.getByText("Your ID is only a reference").waitFor();
   assert(
     !(await p.context().cookies()).some((c) => c.name === "sphere_signup"),
   );
@@ -149,7 +149,7 @@ try {
   await setup(p, "Fixture Firm");
   const second = await browser.newPage();
   await second.goto(base + "/#Login");
-  await second.locator("#workspace-id").fill(id);
+  await second.locator("#workspace-id").fill(email);
   await second.locator("#workspace-password").fill(password);
   await second.getByRole("button", { name: "Sign in", exact: true }).click();
   await second.locator(".workspace").waitFor({ timeout: 7500 });
@@ -164,13 +164,37 @@ try {
   });
   owner.setDefaultTimeout(9000);
   await owner.goto(base + "/#Login");
-  await owner.locator("#workspace-id").fill(fixed.ids.Client);
-  await owner.locator("#workspace-password").fill(fixed.passwords.Client);
-  await owner.getByRole("button", { name: "Sign in", exact: true }).click();
+  // The first login has no email until its owner registers the company.
+  const first = {
+    loginId: fixed.ids.Client,
+    password: fixed.passwords.Client,
+    expectedAccount: "Client",
+  };
+  const enter = async (page, data) =>
+    (
+      await page.request.post(base + "/api/session", {
+        headers: { origin: base },
+        data,
+      })
+    ).status();
+  assert.equal(await enter(owner, first), 200);
+  await owner.goto(base + "/#Register");
+  await owner.reload();
   await owner.locator('[name="Email"]').fill("owner@example.test");
   await setup(owner, "Owner Firm");
   await owner.reload();
   await owner.locator(".workspace").waitFor();
+  const visitor = await (await browser.newContext()).newPage();
+  assert.equal(await enter(visitor, first), 401, "Email only from now on");
+  assert.equal(
+    await enter(visitor, { ...first, loginId: "Owner@example.test" }),
+    200,
+  );
+  assert.equal(
+    await enter(visitor, { ...first, loginId: email }),
+    401,
+    "A password only opens its own account",
+  );
   const result = await (await owner.request.get(base + "/api/session")).json();
   assert(result.db.org && result.db.org !== grant.db.org);
   assert.deepEqual(
@@ -189,9 +213,7 @@ try {
   const forgot = await anonymous.newPage();
   forgot.setDefaultTimeout(9000);
   await forgot.goto(base + "/#Login");
-  await forgot
-    .getByRole("link", { name: "Forgot password or Client ID?" })
-    .click();
+  await forgot.getByRole("link", { name: "Forgot password?" }).click();
   const before = mail();
   await forgot.locator("#reset-email").fill("nobody@example.test");
   await forgot.getByRole("button", { name: "Send email" }).click();
@@ -218,7 +240,7 @@ try {
     .getByRole("heading", { name: "Choose a new password" })
     .waitFor();
   assert.equal(forgot.url(), base + "/#Forgot%20password");
-  assert.equal(await forgot.locator("#reset-id").inputValue(), id);
+  assert.equal(await forgot.locator("#reset-id").count(), 0);
   for (const other of [fixed.ids.Client, fixed.ids.Admin, "SBS-99999999"])
     assert.equal((await attempt(forgot, other)).status, 401, other);
   await forgot.reload();
@@ -236,18 +258,18 @@ try {
     "Old sessions end",
   );
   const login = (page, password) =>
-    call(page, { loginId: id, password, expectedAccount: "Client" });
+    call(page, { loginId: email, password, expectedAccount: "Client" });
   assert.equal((await login(second, password)).status, 401);
   await forgot
     .getByRole("main")
     .getByRole("link", { name: "Sign in", exact: true })
     .click();
-  await forgot.locator("#workspace-id").fill(id);
+  await forgot.locator("#workspace-id").fill(email.toUpperCase());
   await forgot.locator("#workspace-password").fill(changed);
   await forgot.getByRole("button", { name: "Sign in", exact: true }).click();
   await forgot.locator(".workspace").waitFor();
   await forgot.goto(base + "/#Settings");
-  await forgot.getByRole("heading", { name: "Password reset" }).waitFor();
+  await forgot.getByRole("heading", { name: "Sign-in email" }).waitFor();
   assert(
     !(await forgot
       .getByRole("button", { name: "Generate recovery code" })
@@ -270,6 +292,48 @@ try {
     email: "owner@example.test",
     redirect: "https://127.0.0.1:3150/?reset=" + fixed.ids.Client,
   });
+  // A team member signs in with the email saved in Team.
+  const change = async (data) => {
+    const grant = await (await owner.request.get(base + "/api/session")).json();
+    const r = await owner.request.put(base + "/api/session", {
+      headers: { origin: base },
+      data: { ...data, loginId: grant.loginId, rev: grant.rev },
+    });
+    return { status: r.status(), body: await r.json() };
+  };
+  const invite = async (name, address) => {
+    const saved = await change({
+      rows: [
+        {
+          kind: "Member",
+          name,
+          Email: address,
+          Role: "Team member",
+          status: "Active",
+        },
+      ],
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const member = saved.body.grant.db.rows.find(
+      (r) => r.kind === "Member" && r.name === name,
+    );
+    return change({ action: "provision", member: member.id });
+  };
+  const team = await invite("Ravi", "ravi@example.test");
+  assert.equal(team.body.issued.email, "ravi@example.test");
+  assert.equal(
+    await enter(visitor, {
+      loginId: "ravi@example.test",
+      password: team.body.issued.password,
+      expectedAccount: "Client",
+    }),
+    200,
+  );
+  assert.equal(
+    (await invite("Copy", email)).status,
+    409,
+    "One login per email",
+  );
   // Administrators keep the private code and never use email.
   const adminPage = await (await browser.newContext()).newPage();
   await adminPage.goto(base + "/#Login/admin");

@@ -149,7 +149,7 @@ export function Header({
               href={accountOrigin + "/#Register"}
               onClick={close}
             >
-              Create Client ID
+              Create account
             </a>
           )}
           {showWorkspace && ((!publicOnly && showStart) || !!session) && (
@@ -223,7 +223,7 @@ export function Header({
               href={accountOrigin + "/#Register"}
               onClick={close}
             >
-              Create Client ID
+              Create account
             </a>
           )}
           {showWorkspace && (
@@ -239,7 +239,7 @@ export function Header({
           )}
           {showStart && !publicOnly && (
             <a className={s.black} href="#Register" onClick={close}>
-              Create Client ID <ArrowUpRight size={17} />
+              Create account <ArrowUpRight size={17} />
             </a>
           )}
           <button

@@ -208,7 +208,7 @@ const questions = [
     "What happens when I use a brief?",
     publicOnly
       ? "Use the brief to identify responsibilities, deliverables and handover needs. Contact Swetark to discuss the role and your staffing estimate."
-      : "Sign in with your Client ID. The brief opens as an editable requirement. You can save a draft before submitting it for internal review. Submitting a brief does not send hiring messages.",
+      : "Sign in to your account. The brief opens as an editable requirement. You can save a draft before submitting it for internal review. Submitting a brief does not send hiring messages.",
   ],
 ];
 export function usePlanning() {

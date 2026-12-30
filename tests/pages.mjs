@@ -112,7 +112,7 @@ try {
       await p.getByRole("button", { name: "Open navigation" }).click();
     const login = p.getByRole("link", { name: "Sign in", exact: true });
     const create = p.getByRole("link", {
-      name: "Create Client ID",
+      name: "Create account",
       exact: true,
     });
     assert.equal(await login.count(), 1);
@@ -139,7 +139,7 @@ try {
         );
       }
       assert.equal(
-        await account.getByRole("link", { name: "Create Client ID" }).count(),
+        await account.getByRole("link", { name: "Create account" }).count(),
         signup ? 1 : 0,
       );
       assert.equal(

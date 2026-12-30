@@ -10,7 +10,7 @@ const info: Record<string, string[]> = {
   "Account access": accountOrigin
     ? [
         "Open your workspace",
-        "Use your Client ID and password to sign in. Administrators can use the admin login.",
+        "Use your email and password to sign in. Administrators can use the admin login.",
       ]
     : [
         "Sign-in is currently unavailable",
@@ -126,7 +126,7 @@ export default function Public({
                     Client login
                   </a>
                   {publicSignup && (
-                    <a href={accountOrigin + "/#Register"}>Create Client ID</a>
+                    <a href={accountOrigin + "/#Register"}>Create account</a>
                   )}
                   <a href={accountOrigin + "/#Login/admin"}>Admin login</a>
                 </div>
@@ -173,13 +173,14 @@ export default function Public({
                     </p>
                   ) : (
                     <p>
-                      Save this ID. Use it with your password to sign in.
-                      {session?.resetEmail && (
+                      {session?.resetEmail ? (
                         <>
-                          {" "}
-                          If you forget either, we&apos;ll email{" "}
-                          <strong>{session.resetEmail}</strong>.
+                          Sign in with <strong>{session.resetEmail}</strong> and
+                          your password. Your ID is only a reference for
+                          support.
                         </>
+                      ) : (
+                        "Use this ID and your password to resume setup."
                       )}
                     </p>
                   )}
@@ -213,7 +214,7 @@ export default function Public({
                     registration.{" "}
                   </strong>
                 )}
-                You can save your progress and return with your Client ID.
+                You can save your progress and sign in again to continue.
               </p>
               <RegistrationWizard
                 notices={
