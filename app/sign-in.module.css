@@ -75,6 +75,43 @@
 .switchMode button:hover {
   color: #555;
 }
+.join {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 20px;
+  border: 1.5px solid #161616;
+  border-radius: 12px;
+  background: #f5f5f5;
+}
+.join h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.join p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #444;
+}
+.join button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  border: 1.5px solid #161616;
+  background: #fff;
+  color: #161616;
+  font-size: 16px;
+  font-weight: 600;
+}
+.join button:hover {
+  background: #161616;
+  color: #fff;
+}
 .accountLink {
   display: flex;
   width: fit-content;
@@ -121,7 +158,7 @@
 .note {
   display: block;
   text-align: center;
-  margin-top: 4px;
+  margin-top: 14px;
   line-height: 1.5;
 }
 .forgot + .switchMode {

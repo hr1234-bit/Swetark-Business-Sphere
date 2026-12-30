@@ -35,7 +35,7 @@ For the complete verification flow, first check the HTTPS account origin and sav
 
 1. For first-time setup only, run `node scripts/prepare-hosted.mjs` with the private Supabase settings already in `.env.hosted.local`. This creates two independent starter passwords in the ignored `.local-tools/hosted-access.txt` and appends their IDs and salted hashes to the private settings. Transfer the passwords to a password manager and remove the plaintext file. Existing accounts are never overwritten.
 2. Enter the requested private settings from `.env.hosted.local` in Render. Keep all passwords, hashes and private keys out of GitHub. The startup check must reach the database gateway before the server opens its port.
-3. Verify the deployment belongs to the correct workspace. Test `/#Login`, `/#Login/admin` and logout on its HTTPS origin. Set only that origin (without a trailing slash) in `scripts/pages-workspace.json`. Keep `signup` false until email verification has passed on the account server. The public export contains links only.
+3. Verify the deployment belongs to the correct workspace. Test `/#Login` with a client and the administrator, and logout on its HTTPS origin. Set only that origin (without a trailing slash) in `scripts/pages-workspace.json`. Keep `signup` false until email verification has passed on the account server. The public export contains links only.
 4. To check the header without deploying, run `node scripts/build-pages.mjs --preview-login` then `node tests/pages.mjs --preview-login`. Repeat with `--preview-signup`. These exports use a reserved test address and are isolated from publishing.
 5. After testing, sync main and publish the approved public changes with `npm run publish:pages`. Check both mobile and desktop on the live site before sharing.
 
@@ -61,7 +61,7 @@ Client signup accepts personal and work addresses, including custom domains. The
 
 ## Access on this installation
 
-Use [Client sign-in](http://localhost:3000/#Login) or [Admin login](http://localhost:3000/#Login/admin). Use fictional data on this installation.
+Everyone uses the same [sign-in page](http://localhost:3000/#Login). The credentials decide which workspace opens. Use fictional data on this installation.
 
 ### Organisation registration
 
@@ -81,9 +81,9 @@ Client notifications show up to 100 recent activity entries from other accounts 
 
 - Customers sign in with their email. The Client ID is only a reference. Registration signs in the new owner, displays the Client ID and asks for the organisation profile. Returning owners open their dashboard. A newly created ID starts a separate workspace.
 - To join an existing organisation, an owner or team lead adds an active person under Team, then chooses **Issue login**. Each member signs in with the email saved in Team, and an email can belong to only one login. Owners and team leads can manage Team and Profile. Other members cannot. Share the displayed password privately and change it in Settings. Suspended team members lose access.
-- Administrators manage verification, membership, matching and review. The separate super administrator signs in under Admin login and manages staff access, integration settings and shared resets. A reset clears business records across all organisations and preserves login records and prior audit history. Linked staff need a corresponding active team record.
+- Administrators manage verification, membership, matching and review. The separate super administrator uses the same sign-in page and manages staff access, integration settings and shared resets. A reset clears business records across all organisations and preserves login records and prior audit history. Linked staff need a corresponding active team record.
 - Administrators can reset a client password under Organisations after confirming who is asking. The temporary password is displayed once. The reset ends open sessions and is recorded in the audit log. Admin accounts and suspended logins are excluded.
-- Change passwords in Settings. On the hosted server, clients choose **Forgot password?** and enter their email. The email carries a one-time link to choose a new password; saving it ends existing sessions. Replies never reveal whether an address is registered. The first client login uses its registered business email until it issues a team login. Administrators, and all logins on the offline server, use a one-time recovery code from Settings instead.
+- Change passwords in Settings. On the hosted server, clients choose **Forgot password?** and enter their email. The email carries a one-time link to choose a new password; saving it ends existing sessions. Replies never reveal whether an address is registered. The first client login uses its registered business email until it issues a team login. The hosted administrator works the same way: `SPHERE_ADMIN_EMAIL_SHA256` in `render.yaml` holds the SHA-256 of that mailbox, the original Admin ID and password stop working, and the first password is set through **Forgot password?**. Logins on the offline server use a one-time recovery code from Settings instead.
 
 ## Storage and scope
 

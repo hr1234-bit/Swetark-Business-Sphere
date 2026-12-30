@@ -24,8 +24,9 @@ services:
         sync: false
       - key: SPHERE_ADMIN_ID
         sync: false
-      - key: SPHERE_ADMIN_HASH
-        sync: false
+      # SHA-256 of the administrator's lowercase email address.
+      - key: SPHERE_ADMIN_EMAIL_SHA256
+        value: 541e6a84f4528c71651f6dfd5c972241367af53fe785b1af7f1ed65d83bb8693
       - key: SPHERE_CLIENT_ID
         sync: false
       - key: SPHERE_CLIENT_HASH

@@ -72,7 +72,7 @@ export async function checkSignupLayouts(browser, base) {
         await page.getByText(/Organisation login|Organisation ID/).count(),
         0,
       );
-      await activate(button("Create account"));
+      await activate(button("Create new account"));
       await check();
     } finally {
       await page.close();

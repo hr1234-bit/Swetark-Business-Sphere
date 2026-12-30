@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { hosted, gateway, requireBackend } from "./hosted";
 import { normalizeEmail, emailError } from "../../email";
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
@@ -173,7 +174,30 @@ export function ownerEmail(state: State, org: string) {
         email: login.email,
       };
 }
+// The hosted administrator is one mailbox, stored as a digest because this
+// repository is public. The original Admin ID and password then stop working,
+// and only a link sent to that mailbox can set a new password.
+export const adminByEmail = () => !!process.env.SPHERE_ADMIN_EMAIL_SHA256;
+export const adminLogin = () =>
+  process.env.SPHERE_ADMIN_ID?.trim().toUpperCase() || "";
+export function isAdminEmail(email?: string) {
+  return (
+    adminByEmail() &&
+    !!email &&
+    createHash("sha256").update(email.trim().toLowerCase()).digest("hex") ===
+      process.env.SPHERE_ADMIN_EMAIL_SHA256
+  );
+}
+export function emailTaken(state: State, email: string) {
+  return (
+    isAdminEmail(email) ||
+    clientLogins(state).some(
+      (c) => c.email.toLowerCase() === email.toLowerCase(),
+    )
+  );
+}
 export function loginsFor(state: State, email: string) {
+  if (isAdminEmail(email)) return [adminLogin()];
   return clientLogins(state)
     .filter((c) => c.active && c.email.toLowerCase() === email.toLowerCase())
     .map((c) => c.id)

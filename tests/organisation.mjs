@@ -44,7 +44,7 @@ export async function verifyOrganisation({
     loginId = ids[role],
     password = passwords[role],
   ) => {
-    await visit(p, role === "Admin" ? "Login/admin" : "Login");
+    await visit(p, "Login");
     await fill(p, { loginId, password });
     await btn(p, "Sign in");
     await p.locator(".workspace h1,.clientIdentity").first().waitFor();
@@ -64,7 +64,7 @@ export async function verifyOrganisation({
   await p1.screenshot({ path: "tests/site-organisation.png" });
   await p1.setViewportSize({ width: 375, height: 840 });
   await p1.screenshot({ path: "tests/site-orgmobile.png" });
-  await btn(p1, "Create account");
+  await btn(p1, "Create new account");
   await p1.getByLabel("Confirm password").waitFor();
   await fill(p1, { Email: "director@paperworks.in" });
   const pass = generateAccounts().passwords.Client;

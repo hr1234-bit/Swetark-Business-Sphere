@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,6 +33,9 @@ const server = spawn(
       FIXTURE_MAIL: mailbox,
       SPHERE_BACKEND: "supabase",
       SPHERE_SIGNUP: "verified",
+      SPHERE_ADMIN_EMAIL_SHA256: createHash("sha256")
+        .update("boss@example.test")
+        .digest("hex"),
       SUPABASE_URL: "https://fixture.supabase.co",
       SUPABASE_PUBLISHABLE_KEY: "fixture",
       SPHERE_GATEWAY_SECRET: randomBytes(32).toString("hex"),
@@ -217,7 +220,7 @@ try {
   const before = mail();
   await forgot.locator("#reset-email").fill("nobody@example.test");
   await forgot.getByRole("button", { name: "Send email" }).click();
-  await forgot.getByText(/belongs to a client login/).waitFor();
+  await forgot.getByText(/belongs to an account/).waitFor();
   assert.deepEqual(mail(), before, "Unknown addresses receive nothing");
   const unknown = await call(forgot, {
     action: "sendReset",
@@ -334,13 +337,66 @@ try {
     409,
     "One login per email",
   );
-  // Administrators keep the private code and never use email.
+  // The administrator is one mailbox. The original ID and password are dead.
   const adminPage = await (await browser.newContext()).newPage();
-  await adminPage.goto(base + "/#Login/admin");
+  adminPage.setDefaultTimeout(9000);
+  const old = { loginId: fixed.ids.Admin, password: fixed.passwords.Admin };
+  assert.equal(await enter(adminPage, old), 401, "Old admin login refused");
+  assert.equal(
+    await enter(adminPage, { ...old, loginId: "boss@example.test" }),
+    401,
+    "Old password refused with the new email",
+  );
+  await adminPage.goto(base + "/#Login");
+  await adminPage.locator("#workspace-id").waitFor();
+  assert(!/admin/i.test(await adminPage.locator("main").innerText()));
+  await adminPage.getByRole("link", { name: "Forgot password?" }).click();
+  await adminPage.locator("#reset-email").fill("Boss@example.test");
+  await adminPage.getByRole("button", { name: "Send email" }).click();
+  await adminPage.getByText(/belongs to an account/).waitFor();
+  assert.equal(new URL(mail().redirect).search, "?reset=SWETARK");
+  await adminPage.goto(base + "/#reset-password=" + "a".repeat(64));
+  const adminPassword = "Admin " + randomBytes(12).toString("hex");
+  await adminPage.locator("#reset-password").fill(adminPassword);
+  await adminPage.locator("#reset-confirm").fill(adminPassword);
+  await adminPage.getByRole("button", { name: "Save new password" }).click();
+  await adminPage.getByRole("heading", { name: "Password changed" }).waitFor();
+  assert.equal(
+    await enter(adminPage, { ...old, password: adminPassword }),
+    401,
+  );
   await adminPage
-    .getByRole("link", { name: "Forgot password?", exact: true })
+    .getByRole("main")
+    .getByRole("link", { name: "Sign in", exact: true })
     .click();
-  await adminPage.getByText("Recovery code", { exact: true }).waitFor();
+  await adminPage.locator("#workspace-id").fill("boss@example.test");
+  await adminPage.locator("#workspace-password").fill(adminPassword);
+  await adminPage.getByRole("button", { name: "Sign in", exact: true }).click();
+  await adminPage
+    .getByRole("heading", { name: "Operations overview" })
+    .waitFor();
+  await adminPage.goto(base + "/#Settings");
+  await adminPage.getByRole("heading", { name: "Sign-in email" }).waitFor();
+  const bossGrant = await (
+    await adminPage.request.get(base + "/api/session")
+  ).json();
+  assert.equal(bossGrant.account, "Admin");
+  assert.equal(
+    (
+      await call(adminPage, {
+        action: "recoveryCode",
+        loginId: fixed.ids.Admin,
+        password: adminPassword,
+      })
+    ).status,
+    401,
+  );
+  // Clients never gain admin access, and nobody can register that mailbox.
+  assert.equal(
+    (await (await owner.request.get(base + "/api/session")).json()).account,
+    "Client",
+  );
+  assert.equal((await invite("Other", "boss@example.test")).status, 409);
   console.log(
     "Verified email reset: ID in the email, same reply for unknown addresses, blocked other accounts, old password and sessions ended",
   );

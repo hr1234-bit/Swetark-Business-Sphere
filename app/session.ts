@@ -252,7 +252,7 @@ export function useSession() {
   }
   async function authenticate(
     credentials:
-      | { loginId: string; password: string; expectedAccount: Account }
+      | { loginId: string; password: string }
       | {
           action: "createClient";
           password: string;
@@ -285,15 +285,9 @@ export function useSession() {
         );
       if (response.status === 401 || response.status === 400)
         throw Error(
-          "loginId" in credentials && credentials.loginId.includes("@")
-            ? "Incorrect email or password."
-            : "Incorrect ID or password.",
-        );
-      if (response.status === 403)
-        throw Error(
-          credentials.expectedAccount === "Admin"
-            ? "Use an Admin ID to continue."
-            : "Use a client account to continue.",
+          "loginId" in credentials && !credentials.loginId.includes("@")
+            ? "Incorrect ID or password."
+            : "Incorrect email or password.",
         );
       throw Error("Sign-in is unavailable. Please try again.");
     }

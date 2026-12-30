@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, UserPlus } from "lucide-react";
 import { useStore, Link } from "./ui";
 import { briefFor } from "./briefs";
 import { emailError, emailPattern } from "./email";
@@ -35,16 +35,14 @@ export default function SignIn() {
     });
   }
   const registration = requested === "Register";
-  const admin = requested === "Login" && id === "admin";
   const service =
     requested === "Service requests" &&
     list("Offering").find((item) => item.id === id);
   const recovery = requested === "Forgot password";
-  // Admins keep a one-time code. Hosted clients use their email instead.
-  const byEmail = recovery && id !== "admin" && emailReset !== false;
-  const account = admin ? "Admin" : "Client";
-  // Administrators, and accounts on an offline test server, use an ID.
-  const byId = admin || recovery || emailReset === false;
+  // Hosted accounts reset by email. Offline test servers use a one-time code.
+  const byEmail = recovery && emailReset !== false;
+  // Accounts on an offline test server use an ID.
+  const byId = recovery || emailReset === false;
   const brief =
     requested === "Login" || registration ? briefFor(id) : undefined;
   const [creating, setCreating] = useState(registration);
@@ -67,11 +65,9 @@ export default function SignIn() {
       ? "Forgot password"
       : !session && creating
         ? "Create your account"
-        : admin
-          ? "Admin login"
-          : brief
-            ? "Continue with your brief"
-            : "Welcome back";
+        : brief
+          ? "Continue with your brief"
+          : "Welcome back";
   if (byEmail && (!session || reset))
     return (
       <section className="card narrow">
@@ -87,7 +83,7 @@ export default function SignIn() {
         <div className={s.routes}>
           <a className={s.accountLink} href="#Login">
             <ArrowLeft size={14} />
-            Back to client login
+            Back to sign in
           </a>
         </div>
       </section>
@@ -167,7 +163,7 @@ export default function SignIn() {
             Password updated. Sign in and generate a fresh recovery code in
             Settings.
           </p>
-          <Link primary to="Login" id={done === "Admin" ? "admin" : ""}>
+          <Link primary to="Login">
             Sign in
           </Link>
         </>
@@ -175,24 +171,22 @@ export default function SignIn() {
         <>
           <p>
             {recovery
-              ? "Enter your ID and the one-time code saved during registration or in Settings. If you lost the code, contact your administrator. Choose a new password without your ID."
+              ? "Enter your ID and the one-time code saved during registration or in Settings. If you lost the code, contact Swetark. Choose a new password without your ID."
               : creating
                 ? mode === "verified"
                   ? sendLink
                     ? "Enter your personal or work email. Open the link we send you to continue."
                     : "Email verified. Choose a password to create your account."
                   : "Use a personal or work email. Save your ID and recovery code on the next screen."
-                : admin
-                  ? "Enter your Admin ID and password to open the admin dashboard."
-                  : brief
-                    ? "Sign in to edit this requirement."
-                    : byId
-                      ? "Enter your Client ID and password to open your workspace."
-                      : "Enter your email and password to open your workspace."}
+                : brief
+                  ? "Sign in to edit this requirement."
+                  : byId
+                    ? "Enter your Client ID and password to open your workspace."
+                    : "Enter your email and password to open your workspace."}
           </p>
           <form
             className={s.form}
-            key={account + (creating ? "create" : "login") + verifiedEmail}
+            key={(creating ? "create" : "login") + verifiedEmail}
             onInput={() => setError("")}
             onSubmit={async (e) => {
               e.preventDefault();
@@ -255,7 +249,7 @@ export default function SignIn() {
                         email: verifiedEmail || email,
                         password,
                       }
-                    : { loginId, password, expectedAccount: account },
+                    : { loginId, password },
                 );
                 if (grant.account !== "Admin" && !grant.db.org) {
                   // Signup and organisation setup can share the same hash.
@@ -263,7 +257,8 @@ export default function SignIn() {
                   go("Register", brief || service ? id : "");
                   return;
                 }
-                if (brief) go("New requirement", id);
+                if (brief && grant.account !== "Admin")
+                  go("New requirement", id);
                 else if (
                   !grant.nav.flat().includes(requested) &&
                   requested !== "Requirement"
@@ -314,7 +309,7 @@ export default function SignIn() {
                   {recovery
                     ? "Account ID"
                     : byId
-                      ? account + " ID"
+                      ? "Client ID"
                       : "Email address"}
                 </label>
                 <input
@@ -464,18 +459,21 @@ export default function SignIn() {
             </button>
           </form>
           {!creating && !recovery && (
-            <a
-              className={s.forgot}
-              href={"#Forgot%20password" + (admin ? "/admin" : "")}
-            >
+            <a className={s.forgot} href="#Forgot%20password">
               Forgot password?
             </a>
           )}
-          {!admin &&
-            !recovery &&
+          {!recovery &&
             (creating || mode === "local" || mode === "verified") && (
-              <div className={s.switchMode}>
-                {creating ? "Already have an ID?" : "New to BusinessSphere?"}
+              <div className={creating ? s.switchMode : s.join}>
+                {creating ? (
+                  "Already have an account?"
+                ) : (
+                  <div>
+                    <h2>New to BusinessSphere?</h2>
+                    <p>Register your organisation with your email.</p>
+                  </div>
+                )}
                 <button
                   type="button"
                   disabled={busy}
@@ -488,25 +486,27 @@ export default function SignIn() {
                     revealForm();
                   }}
                 >
-                  {creating ? "Sign in" : "Create account"}
+                  {creating ? (
+                    "Sign in"
+                  ) : (
+                    <>
+                      <UserPlus size={18} aria-hidden="true" />
+                      Create new account
+                    </>
+                  )}
                 </button>
               </div>
             )}
-          <div className={s.routes}>
-            {admin || recovery ? (
+          {recovery && (
+            <div className={s.routes}>
               <a className={s.accountLink} href="#Login">
                 <ArrowLeft size={14} />
-                Back to client login
+                Back to sign in
               </a>
-            ) : (
-              <a className={s.accountLink} href="#Login/admin">
-                <ShieldCheck size={15} />
-                Admin login
-              </a>
-            )}
-          </div>
+            </div>
+          )}
           <small className={s.note}>
-            {emailReset && !admin && !recovery
+            {emailReset && !recovery
               ? "Keep your password private."
               : "Keep your password and recovery code private."}
           </small>

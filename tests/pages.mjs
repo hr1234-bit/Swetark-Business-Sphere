@@ -127,10 +127,7 @@ try {
       await p.getByRole("heading", { name: "Open your workspace" }).waitFor();
       await verify("Account access");
       const account = p.locator("main");
-      for (const [label, hash] of [
-        ["Client login", "Login"],
-        ["Admin login", "Login/admin"],
-      ]) {
+      for (const [label, hash] of [["Client login", "Login"]]) {
         assert.equal(
           await account
             .getByRole("link", { name: label, exact: true })

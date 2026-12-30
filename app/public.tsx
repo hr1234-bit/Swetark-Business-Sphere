@@ -8,13 +8,10 @@ import SignIn from "./sign-in";
 import { publicOnly, sitePath, accountOrigin, publicSignup } from "./site-mode";
 const info: Record<string, string[]> = {
   "Account access": accountOrigin
-    ? [
-        "Open your workspace",
-        "Use your email and password to sign in. Administrators can use the admin login.",
-      ]
+    ? ["Open your workspace", "Use your email and password to sign in."]
     : [
         "Sign-in is currently unavailable",
-        "Client and admin sign-in and new registrations are currently closed. For help with an existing account, contact Swetark.",
+        "Sign-in and new registrations are currently closed. For help with an existing account, contact Swetark.",
       ],
   Privacy: [
     "Your information",
@@ -128,7 +125,6 @@ export default function Public({
                   {publicSignup && (
                     <a href={accountOrigin + "/#Register"}>Create account</a>
                   )}
-                  <a href={accountOrigin + "/#Login/admin"}>Admin login</a>
                 </div>
               )}
               {page === "Account access" && !accountOrigin && (

@@ -11,7 +11,10 @@ const rules = {
   SUPABASE_PUBLISHABLE_KEY: /^(sb_publishable_|eyJ)\S+$/,
   SPHERE_GATEWAY_SECRET: /^[^]{64}$/,
   SPHERE_ADMIN_ID: /^SBS-\d{4}$/,
-  SPHERE_ADMIN_HASH: hash,
+  // With an administrator email, the original password is never used.
+  ...(env.SPHERE_ADMIN_EMAIL_SHA256
+    ? { SPHERE_ADMIN_EMAIL_SHA256: /^[a-f0-9]{64}$/ }
+    : { SPHERE_ADMIN_HASH: hash }),
   SPHERE_CLIENT_ID: /^SBS-\d{4}$/,
   SPHERE_CLIENT_HASH: hash,
 };

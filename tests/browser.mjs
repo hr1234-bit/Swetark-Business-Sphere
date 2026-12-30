@@ -107,7 +107,6 @@ try {
   }
   const password = p.locator("[name=password]");
   const loginId = p.locator("input[name=loginId]");
-  const adminLogin = p.getByRole("link", { name: "Admin login", exact: true });
   async function authenticate(account) {
     await loginId.fill(ids[account]);
     await password.fill(passwords[account]);
@@ -118,10 +117,6 @@ try {
     if (await p.getByRole("button", { name: "Sign out" }).count())
       await btn("Sign out");
     await password.waitFor();
-    if (account === "Admin" || account === "Super") {
-      await adminLogin.click();
-      await p.getByLabel("Admin ID", { exact: true }).waitFor();
-    }
     await authenticate(account);
     await see(
       account === "Client" ? "Business overview" : "Operations overview",
@@ -281,13 +276,13 @@ try {
   await btn("Sign out");
   await loginId.waitFor();
   await go("Login");
-  await adminLogin.click();
-  await see("Admin ID");
-  await authenticate("Client");
-  await see("Use an Admin ID to continue.");
-  await p.getByRole("link", { name: "Back to client login" }).click();
   await see("Client ID");
-  assert.equal(await password.inputValue(), "");
+  // Nothing on the sign-in screen mentions administration.
+  for (const page of ["Login", "Login/admin", "Forgot password"]) {
+    await go(page);
+    assert(!/admin/i.test(await p.locator("main").innerText()), page);
+  }
+  await go("Login");
   await returnHome();
   for (const hash of ["roles", "capacity"]) {
     await btn("Explore");
@@ -305,12 +300,15 @@ try {
   assert.equal(await p.locator('main a[href="#Register"]').count(), 0);
   await p.locator("header a[href='#Register']").click();
   await see("Create your account");
-  assert(await adminLogin.isVisible());
   await p.screenshot({ path: "tests/site-create.png" });
   await btn("Sign in");
   await loginId.waitFor();
+  // The same form opens the administration workspace.
   await authenticate("Admin");
-  await see("Use a client account to continue.");
+  await see("Operations overview");
+  await btn("Sign out");
+  await go("Login");
+  await loginId.waitFor();
   await authenticate("Client");
   await see("Business overview");
   await btn("Sign out");
@@ -638,7 +636,7 @@ try {
   await btn("Sign out");
   await loginId.waitFor();
   await go("Login/accounts");
-  await btn("Create account");
+  await btn("Create new account");
   const labPassword = generateAccounts().passwords.Client;
   await fill({ Email: "accounts@lab-company.in" });
   await fill({ password: labPassword, confirmPassword: labPassword });
@@ -752,7 +750,7 @@ try {
   }
   await btn("Sign out");
   await see("Welcome back");
-  await btn("Create account");
+  await btn("Create new account");
   await see("Create your account");
   await p.screenshot({ path: "tests/site-createmobile.png" });
   const newPassword = generateAccounts().passwords.Client;

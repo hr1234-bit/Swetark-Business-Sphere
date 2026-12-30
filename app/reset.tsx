@@ -13,7 +13,7 @@ async function post(body: object) {
   return response.status;
 }
 
-// Clients receive a one-time link by email.
+// Account holders receive a one-time link by email.
 export default function ResetByEmail() {
   const {
     access: { emailReset, reset, setReset, resetError, setResetError },
@@ -220,8 +220,8 @@ export default function ResetByEmail() {
         </div>
         {sentTo && (
           <p className={s.sent} role="status">
-            If <strong>{sentTo}</strong> belongs to a client login, an email is
-            on its way. Open the link in it to choose a new password. Check your
+            If <strong>{sentTo}</strong> belongs to an account, an email is on
+            its way. Open the link in it to choose a new password. Check your
             spam folder too. Nothing after a few minutes? Try the email in your
             company profile, or contact Swetark.
           </p>

@@ -5,6 +5,10 @@ import { seed } from "../../model";
 import {
   clientLogins,
   loginsFor,
+  adminByEmail,
+  adminLogin,
+  emailTaken,
+  isAdminEmail,
   ownerEmail,
   type Identity,
   type State,
@@ -192,7 +196,9 @@ function view(state: State, s?: Session) {
     resetEmail:
       hosted && s.account === "Client"
         ? (clientLogins(state).find((c) => c.id === s.loginId)?.email ?? "")
-        : undefined,
+        : adminByEmail() && s.loginId === adminLogin()
+          ? user?.email
+          : undefined,
     canReset: s.superAdmin && !hosted,
     db,
     readActivity: state.readActivity?.[s.loginId] ?? [],
@@ -254,6 +260,12 @@ function lookup(state: State, id: string) {
   );
   const user = Object.hasOwn(state.users, id) ? state.users[id] : undefined;
   const account = record?.[2] || user?.account;
+  if (adminByEmail() && id === adminLogin())
+    return {
+      account: "Admin" as const,
+      hash: isAdminEmail(user?.email) ? user?.hash : undefined,
+      superAdmin: false,
+    };
   if (account === "Client" || account === "Admin")
     return {
       account,
@@ -332,14 +344,14 @@ export async function POST(req: NextRequest) {
     )
       return reply(null, 429);
     try {
-      // The reply and its timing do not reveal whether a client uses this email.
+      // The reply and its timing do not reveal whether an account uses this email.
       const wait = new Promise((resolve) => setTimeout(resolve, 2500));
       const logins = loginsFor(await load(), email);
       const result = logins.length
         ? await sendResetLink(
             email,
             "https://" + req.headers.get("host"),
-            logins,
+            isAdminEmail(email) ? ["SWETARK"] : logins,
           )
         : { ok: true, status: 200 };
       await wait;
@@ -403,15 +415,16 @@ export async function POST(req: NextRequest) {
     const hash = await hashed(password);
     const state = await load();
     if (!id || !loginsFor(state, email).includes(id)) return reply(null, 401);
+    const account = isAdminEmail(email) ? "Admin" : "Client";
     state.users[id] = {
       ...state.users[id],
-      account: "Client",
+      account,
       hash,
       email: state.users[id]?.member ? undefined : email,
       recovery: undefined,
       temporary: undefined,
     };
-    const client = { loginId: id, account: "Client" as const };
+    const client = { loginId: id, account } as const;
     const identity = { ...client, superAdmin: false };
     log(
       state,
@@ -444,12 +457,7 @@ export async function POST(req: NextRequest) {
       recovery = hosted ? undefined : await hashed(code);
     const state = await load(),
       loginId = issue(state);
-    if (
-      mode === "verified" &&
-      clientLogins(state).some(
-        (c) => c.email.toLowerCase() === email.toLowerCase(),
-      )
-    )
+    if (mode === "verified" && emailTaken(state, email))
       return reply(null, 409);
     state.users[loginId] = { account, hash, recovery, email };
     await persist(state);
@@ -477,7 +485,8 @@ export async function POST(req: NextRequest) {
     hosted &&
     !body.action &&
     !email &&
-    clientLogins(before).some((c) => c.id === loginId && c.email)
+    ((adminByEmail() && loginId === adminLogin()) ||
+      clientLogins(before).some((c) => c.id === loginId && c.email))
   )
     record = undefined;
   const key = record ? "login:" + (email.toLowerCase() || loginId) : "unknown";
@@ -490,7 +499,7 @@ export async function POST(req: NextRequest) {
   }
   if (
     hosted &&
-    record?.account === "Client" &&
+    (record?.account === "Client" || adminByEmail()) &&
     ["recover", "recoveryCode"].includes(body.action)
   )
     return reply(null, 401);
@@ -579,7 +588,7 @@ export async function POST(req: NextRequest) {
     !["localhost", "127.0.0.1", "[::1]"].includes(req.nextUrl.hostname)
   )
     return reply(null, 401);
-  if (body.expectedAccount !== record.account) return reply(null, 403);
+  // One sign-in form serves everyone. The credentials decide which dashboard opens.
   attempts.delete(key);
   if (hosted && email && !state.users[loginId]?.email) {
     // Fix the first owner's login email, so a later profile edit cannot move it.
@@ -696,11 +705,7 @@ export async function PUT(req: NextRequest) {
             { error: "Add a valid email for this member first." },
             422,
           );
-        if (
-          clientLogins(latest).some(
-            (c) => c.email.toLowerCase() === email.toLowerCase(),
-          )
-        )
+        if (emailTaken(latest, email))
           return reply(
             {
               error:
