@@ -1,3 +1,4 @@
+import { TourButton } from "./tour";
 import { Explore, type usePlanning } from "./home";
 import { Header, companyPages } from "./header";
 import { briefFor } from "./briefs";
@@ -181,22 +182,25 @@ export default function Public({
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (
-                      !document.querySelector(
-                        "[data-registration-dirty=true]",
-                      ) ||
-                      window.confirm(
-                        "Sign out and discard unsaved changes on this step?",
+                <div className="row">
+                  <TourButton />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        !document.querySelector(
+                          "[data-registration-dirty=true]",
+                        ) ||
+                        window.confirm(
+                          "Sign out and discard unsaved changes on this step?",
+                        )
                       )
-                    )
-                      void signOut();
-                  }}
-                >
-                  Sign out
-                </button>
+                        void signOut();
+                    }}
+                  >
+                    Sign out
+                  </button>
+                </div>
               </div>
               <p>
                 {brief && (

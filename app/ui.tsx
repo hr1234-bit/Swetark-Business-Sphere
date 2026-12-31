@@ -24,6 +24,7 @@ export type Store = {
   go: (page: string, id?: string) => void;
   save: (data: Row[], message: string, to?: string, id?: string) => void;
   reset: () => void;
+  startTour: () => void;
 };
 export const Context = createContext<Store | null>(null);
 export function useStore() {

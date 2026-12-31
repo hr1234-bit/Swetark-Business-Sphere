@@ -166,7 +166,11 @@ export default function RegistrationWizard({
       data-registration-dirty={dirty}
       onChangeCapture={() => setDirty(true)}
     >
-      <ol className={s.steps} aria-label="Registration progress">
+      <ol
+        data-tour="steps"
+        className={s.steps}
+        aria-label="Registration progress"
+      >
         {steps.map((name, i) => (
           <li
             key={name}
@@ -178,7 +182,7 @@ export default function RegistrationWizard({
           </li>
         ))}
       </ol>
-      <div className={s.progress}>
+      <div data-tour="progress" className={s.progress}>
         <span>
           Step {step + 1} of {steps.length}{" "}
           {step + 1 < steps.length && (
@@ -199,7 +203,7 @@ export default function RegistrationWizard({
                     : ""}
         </span>
       </div>
-      <h2 ref={heading} tabIndex={-1}>
+      <h2 data-tour="form" ref={heading} tabIndex={-1}>
         {steps[step]}
       </h2>
       <fieldset disabled={busy} className={s.body}>

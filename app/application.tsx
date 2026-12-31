@@ -3,6 +3,14 @@ import { Notifications, updates } from "./notifications";
 import { Priorities, queueId } from "./priorities";
 import { useState, useEffect, useMemo } from "react";
 import {
+  Tour,
+  TourButton,
+  tourPage,
+  useFirstTour,
+  type TourName,
+} from "./tour";
+import tourStyle from "./tour.module.css";
+import {
   LayoutDashboard,
   Building2,
   ClipboardList,
@@ -209,6 +217,22 @@ export default function Application({
     !admin &&
     !!company &&
     ["Suspended", "Expired"].includes(company.Membership);
+  // Each arrival sees the tour for the place they land in.
+  const audience: TourName | null =
+    session === undefined ||
+    (!session && !publicOnly && access.mode === "loading")
+      ? null
+      : !session
+        ? "visitor"
+        : admin
+          ? "admin"
+          : company
+            ? "client"
+            : "setup";
+  const [tour, startTour] = useState<TourName | null>(null);
+  const tourOwner = session?.loginId ?? "";
+  const arrived = !!audience && page === tourPage[audience];
+  useFirstTour(arrived ? audience : null, tourOwner, startTour);
   function list(kind: string) {
     return byKind.get(kind) ?? [];
   }
@@ -266,9 +290,22 @@ export default function Application({
         go,
         save,
         reset,
+        startTour() {
+          if (!audience) return;
+          startTour(audience);
+          if (!arrived) go(tourPage[audience]);
+        },
       }}
     >
       <Intro />
+      {tour && tour === audience && arrived && (
+        <Tour
+          name={tour}
+          owner={tourOwner}
+          openMenu={toggle}
+          close={() => startTour(null)}
+        />
+      )}
       {access.saving && (
         <div
           role="progressbar"
@@ -417,6 +454,7 @@ export default function Application({
                     </span>
                   )}
                 </a>
+                <TourButton className={tourStyle.compact} />
                 <span className="roleLabel">
                   {session?.superAdmin ? "Super admin" : session?.account}
                 </span>

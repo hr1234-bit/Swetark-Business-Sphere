@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
-import { chromium } from "playwright-core";
+import { launch } from "./launch.mjs";
 
 import { workspaceLinks } from "../scripts/workspace-links.mjs";
 const preview = process.argv[2];
@@ -42,7 +42,7 @@ await once(server, "listening");
 const url =
   process.env.PAGES_TEST_URL ||
   "http://127.0.0.1:" + server.address().port + prefix;
-const browser = await chromium.launch({
+const browser = await launch({
   channel: process.env.CHANNEL || "msedge",
   headless: true,
 });

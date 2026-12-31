@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { launch } from "./launch.mjs";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
@@ -54,7 +54,7 @@ try {
       break;
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  browser = await chromium.launch({
+  browser = await launch({
     channel: process.env.CHANNEL || "msedge",
     headless: true,
   });

@@ -67,6 +67,17 @@
   margin: 0;
   text-wrap: pretty;
 }
+.copy .tour {
+  margin-top: clamp(16px, 3svh, 30px);
+  min-height: 46px;
+  border-color: #ffffff80;
+  background: #00000040;
+  color: #fff;
+}
+.copy .tour:hover {
+  background: #fff;
+  color: #111;
+}
 @media (max-aspect-ratio: 6/5) {
   .page {
     grid-template-rows: auto 1fr;

@@ -165,6 +165,7 @@ export function Header({
           >
             <button
               ref={trigger}
+              data-tour="explore"
               type="button"
               aria-expanded={explore}
               aria-controls="explore-links"
@@ -219,6 +220,7 @@ export function Header({
           )}
           {publicOnly && showStart && (
             <a
+              data-tour="create"
               className={s.desktop}
               href={accountOrigin + "/#Register"}
               onClick={close}
@@ -229,6 +231,7 @@ export function Header({
           {showWorkspace && (
             <a
               href={workspace}
+              data-tour="workspace"
               className={
                 publicOnly || (!session && !showStart) ? s.black : s.desktop
               }
@@ -238,12 +241,18 @@ export function Header({
             </a>
           )}
           {showStart && !publicOnly && (
-            <a className={s.black} href="#Register" onClick={close}>
+            <a
+              data-tour="create"
+              className={s.black}
+              href="#Register"
+              onClick={close}
+            >
               Create account <ArrowUpRight size={17} />
             </a>
           )}
           <button
             ref={toggle}
+            data-tour="menu"
             aria-label={open ? "Close navigation" : "Open navigation"}
             aria-expanded={open}
             aria-controls="public-links"

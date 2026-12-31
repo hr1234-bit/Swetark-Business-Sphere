@@ -79,6 +79,7 @@ Client notifications show up to 100 recent activity entries from other accounts 
 
 ### Accounts
 
+- A guided tour opens once for each new arrival: visitors on the home page, new clients during registration, clients on their dashboard and the administrator. **Take the tour** repeats it at any time. Steps live in `app/tour.tsx`; `npm run test:tour` walks every step on desktop and phone sizes.
 - Customers sign in with their email. The Client ID is only a reference. Registration signs in the new owner, displays the Client ID and asks for the organisation profile. Returning owners open their dashboard. A newly created ID starts a separate workspace.
 - To join an existing organisation, an owner or team lead adds an active person under Team, then chooses **Issue login**. Each member signs in with the email saved in Team, and an email can belong to only one login. Owners and team leads can manage Team and Profile. Other members cannot. Share the displayed password privately and change it in Settings. Suspended team members lose access.
 - Administrators manage verification, membership, matching and review. The separate super administrator uses the same sign-in page and manages staff access, integration settings and shared resets. A reset clears business records across all organisations and preserves login records and prior audit history. Linked staff need a corresponding active team record.

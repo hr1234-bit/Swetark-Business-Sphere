@@ -1,7 +1,7 @@
 import { verifyOrganisation } from "./organisation.mjs";
 import { checkSignupLayouts } from "./responsive-signup.mjs";
 import { registerOrganisation } from "./registration.mjs";
-import { chromium } from "playwright-core";
+import { launch } from "./launch.mjs";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { generateAccounts } from "../scripts/accounts.mjs";
@@ -26,7 +26,7 @@ const server = spawn(
 );
 let browser;
 try {
-  browser = await chromium.launch({
+  browser = await launch({
     channel: process.env.CHANNEL || "msedge",
     headless: true,
   });
@@ -133,7 +133,7 @@ try {
     assert.equal(
       await p
         .locator(
-          "main a, main button, main [tabindex], main input, main select, main summary, main nav, footer",
+          "main a, main button:not([data-tour=start]), main [tabindex], main input, main select, main summary, main nav, footer",
         )
         .count(),
       0,

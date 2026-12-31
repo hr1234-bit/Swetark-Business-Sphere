@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./launch.mjs";
 
 const base = process.env.SPHERE_TEST_URL || "http://localhost:3000/";
-const browser = await chromium.launch({
+const browser = await launch({
   channel: process.env.CHANNEL || "msedge",
   headless: true,
 });

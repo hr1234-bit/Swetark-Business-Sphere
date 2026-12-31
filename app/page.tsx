@@ -3,6 +3,7 @@ import Application from "./application";
 import HomeSections from "./home-sections";
 import boardroom from "../public/boardroom.png";
 import s from "./home.module.css";
+import { TourButton } from "./tour";
 import cover from "./cover.module.css";
 
 // Keep the initial cover in the server payload across client-side hash changes.
@@ -35,6 +36,7 @@ export default function Page() {
                 Swetark BusinessSphere helps organisations define roles, plan
                 for busy seasons and keep work moving when people change.
               </p>
+              <TourButton className={cover.tour} />
             </div>
           </div>
         </HomeSections>
