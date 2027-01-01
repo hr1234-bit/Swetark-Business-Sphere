@@ -1,3 +1,4 @@
+import { ContactQuestion } from "./help";
 import Image from "next/image";
 import {
   ArrowUpRight,
@@ -7,7 +8,7 @@ import {
   Phone,
   Headphones,
 } from "lucide-react";
-import { Form, useStore } from "./ui";
+
 import { publicOnly } from "./site-mode";
 import portrait from "./swetang-pandya-portrait.png";
 import team from "../public/swetark-team.png";
@@ -199,7 +200,6 @@ const offices = [
 ];
 
 function Contact() {
-  const { save } = useStore();
   return (
     <>
       <div className={h.wrap}>
@@ -246,21 +246,7 @@ function Contact() {
         <div className={h.wrap}>
           <details className={s.draft} open>
             <summary>Ask us a question</summary>
-            <p>
-              Type your question here. It goes straight to our team, and we
-              reply to your email address.
-            </p>
-            <Form
-              fields="*name:Your name|*Email:Your email|*Notes:Your question"
-              submit="Send question"
-              onSave={(r) =>
-                save(
-                  [{ ...r, kind: "Enquiry", org: "", status: "New" }],
-                  "Question sent. We will reply by email.",
-                  "Home",
-                )
-              }
-            />
+            <ContactQuestion />
           </details>
         </div>
       )}

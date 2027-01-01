@@ -656,6 +656,7 @@ try {
       fullPage: true,
     });
   await guest.getByRole("button", { name: "Send question" }).click();
+  await guest.getByText(/Question sent/).waitFor();
   for (let i = 0; i < 40 && mail().email !== "hr@swetark.com"; i++)
     await guest.waitForTimeout(150);
   assert.equal(mail().email, "hr@swetark.com");
