@@ -15,6 +15,8 @@ import team from "../public/swetark-team.webp";
 import h from "./home.module.css";
 import s from "./company.module.css";
 
+export const photos = [portrait.src, team.src];
+
 function About() {
   return (
     <>
