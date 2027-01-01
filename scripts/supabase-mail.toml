@@ -7,9 +7,9 @@ enabled = true
 enable_confirmations = true
 
 [auth.email.template.confirmation]
-subject = '{{$r:=.RedirectTo}}{{if gt (len $r) (len (printf "%s/?reset=" .SiteURL))}}{{$r = slice $r (len .SiteURL)}}{{if eq (slice $r 0 3) "/?e"}}{{$r = slice $r 10}}Question from {{slice $r 37 (index $r 0)}}{{else}}Reset your password{{end}}{{else}}Verify your email{{end}}'
+subject = '{{$r:=slice (print .RedirectTo .SiteURL) (len .SiteURL)}}{{$k:=printf "%.3s" $r}}{{if eq $k "/?e"}}{{$r = slice $r 10}}Question from {{slice $r 37 (index $r 0)}}{{else if eq $k "/?r"}}Reset your password{{else}}Verify your BusinessSphere email{{end}}'
 content_path = "./supabase/templates/verify-email.html"
 
 [auth.email.template.magic_link]
-subject = '{{$r:=.RedirectTo}}{{if gt (len $r) (len (printf "%s/?reset=" .SiteURL))}}{{$r = slice $r (len .SiteURL)}}{{if eq (slice $r 0 3) "/?e"}}{{$r = slice $r 10}}Question from {{slice $r 37 (index $r 0)}}{{else}}Reset your password{{end}}{{else}}Verify your email{{end}}'
+subject = '{{$r:=slice (print .RedirectTo .SiteURL) (len .SiteURL)}}{{$k:=printf "%.3s" $r}}{{if eq $k "/?e"}}{{$r = slice $r 10}}Question from {{slice $r 37 (index $r 0)}}{{else if eq $k "/?r"}}Reset your password{{else}}Verify your BusinessSphere email{{end}}'
 content_path = "./supabase/templates/verify-email.html"
