@@ -381,6 +381,79 @@ try {
     200,
     "Confirmed once, then the password is enough",
   );
+  // Team members view the company structure. Owners and team leads change it.
+  const org = {
+    KYO: {
+      ...(
+        await (await owner.request.get(base + "/api/session")).json()
+      ).db.rows.find((r) => r.kind === "KYO"),
+      name: "Know Your Organisation",
+      Section: "0",
+      Stage: "Launching",
+    },
+    Department: { name: "Accounts" },
+  };
+  for (const [kind, row] of Object.entries(org)) {
+    const saved = await change({ rows: [{ ...row, kind }] });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  }
+  const chair = { name: "Cashier", Department: "Accounts", Model: "Dedicated" };
+  assert.equal(
+    (await change({ rows: [{ ...chair, kind: "Chair" }] })).status,
+    200,
+  );
+  const tryAs = async (page, row) => {
+    const grant = await (await page.request.get(base + "/api/session")).json();
+    const r = await page.request.put(base + "/api/session", {
+      headers: { origin: base },
+      data: { rows: [row], loginId: grant.loginId, rev: grant.rev },
+    });
+    return { status: r.status(), body: await r.json() };
+  };
+  const shared = (
+    await (await member.request.get(base + "/api/session")).json()
+  ).db.rows;
+  for (const kind of ["KYO", "Department", "Chair"]) {
+    const row = shared.find((r) => r.kind === kind);
+    for (const attempt of [
+      { ...row, name: "Changed" },
+      { ...row, id: "" },
+    ]) {
+      const denied = await tryAs(member, attempt);
+      assert.equal(denied.status, 409, kind);
+      assert.match(denied.body.error, /owner or a team lead/);
+    }
+  }
+  const task = {
+    kind: "Task",
+    name: "Close the till",
+    Owner: "Ravi",
+    status: "Open",
+    Chair: shared.find((r) => r.kind === "Chair").id,
+  };
+  assert.equal((await tryAs(member, task)).status, 200, "Tasks stay open");
+  for (const [page, seen] of [
+    ["Know Your Business", "Launching"],
+    ["Departments", "Accounts"],
+    ["Chairs", "Cashier"],
+  ]) {
+    await member.goto(base + "/#" + page);
+    await member.getByText(/You can view these details/).waitFor();
+    await member.getByText(seen).first().waitFor();
+    const main = member.locator("main");
+    assert.equal(
+      await main
+        .getByText(/Edit details|\+ Add|\+ Chair|Save progress/)
+        .count(),
+      0,
+      page,
+    );
+    if (process.env.CONFIRM_SHOT)
+      await member.screenshot({
+        path: process.env.CONFIRM_SHOT + "-" + page.split(" ")[0] + ".png",
+        fullPage: true,
+      });
+  }
   assert.equal(
     (await invite("Copy", email)).status,
     409,
@@ -569,6 +642,57 @@ try {
     "Client",
   );
   assert.equal((await invite("Other", "boss@example.test")).status, 409);
+  // Questions are emailed to HR with the sender's address, and kept in Inbox.
+  const guest = await (await browser.newContext()).newPage();
+  guest.setDefaultTimeout(9000);
+  await guest.goto(base + "/#Contact Us");
+  await guest.locator("[name=name]").fill("Meera Joshi");
+  await guest.locator("[name=Email]").fill("meera@example.test");
+  await guest.locator("[name=Notes]").fill("Line one\nIs #2 <b>open</b>?");
+  if (process.env.CONFIRM_SHOT) await guest.waitForTimeout(1500);
+  if (process.env.CONFIRM_SHOT)
+    await guest.screenshot({
+      path: process.env.CONFIRM_SHOT + "-contact.png",
+      fullPage: true,
+    });
+  await guest.getByRole("button", { name: "Send question" }).click();
+  for (let i = 0; i < 40 && mail().email !== "hr@swetark.com"; i++)
+    await guest.waitForTimeout(150);
+  assert.equal(mail().email, "hr@swetark.com");
+  const ask = mail().redirect.split("/?enquiry=")[1];
+  const end = ask.charCodeAt(0);
+  assert.equal(ask.slice(37, end), "meera@example.test");
+  assert(
+    ask.endsWith(
+      "Meera JoshiLine one / Is No. 2 \u2039b\u203aopen\u2039/b\u203a?",
+    ),
+  );
+  const blank = await guest.request.put(base + "/api/session", {
+    headers: { origin: base },
+    data: { rows: [{ kind: "Enquiry", name: "X", Email: "bad", Notes: "Y" }] },
+  });
+  assert.equal(blank.status(), 409, "A reply needs a real address");
+  await lead.goto(base + "/#Settings");
+  const help = lead.locator(".card", {
+    has: lead.getByRole("heading", { name: "Help", exact: true }),
+  });
+  await help.getByText("sita@example.test").waitFor();
+  if (process.env.CONFIRM_SHOT)
+    await lead.screenshot({ path: process.env.CONFIRM_SHOT + "-help.png" });
+  await help.locator("[name=Notes]").fill("How do I add a chair?");
+  await help.getByRole("button", { name: "Send question" }).click();
+  await help.getByText(/Question sent/).waitFor();
+  await adminPage.goto(base + "/#Inbox");
+  await adminPage.reload();
+  await adminPage.getByText("Sita (Owner Firm)").first().waitFor();
+  assert.deepEqual(
+    (
+      await adminPage
+        .getByRole("link", { name: "Reply by email" })
+        .evaluateAll((links) => links.map((a) => a.href.split("?")[0]))
+    ).sort(),
+    ["mailto:meera@example.test", "mailto:sita@example.test"],
+  );
   console.log(
     "Verified email reset: ID in the email, same reply for unknown addresses, blocked other accounts, old password and sessions ended",
   );

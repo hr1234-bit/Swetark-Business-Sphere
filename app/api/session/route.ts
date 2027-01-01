@@ -37,6 +37,7 @@ import {
   signupMode,
 } from "./email-link";
 import { normalizeEmail, emailError } from "../../email";
+import { emailEnquiry } from "./enquiry";
 
 const menus = {
   Client: [
@@ -929,8 +930,34 @@ export async function PUT(req: NextRequest) {
       );
       await persist(state);
     } else {
-      if (!s && (await limited("enquiry", 8))) return reply(null, 429);
+      const asked =
+        body.rows?.[0]?.kind === "Enquiry" && !body.rows[0].id
+          ? body.rows[0]
+          : undefined;
+      if (
+        asked &&
+        (await limited(s ? "enquiry:" + s.loginId : "enquiry", s ? 4 : 8))
+      )
+        return reply(
+          { error: "Please wait a minute before sending another question." },
+          429,
+        );
+      if (asked && s?.account === "Client") {
+        // Answer the signed-in person, whatever the request says.
+        const who = profileOf(state, s);
+        asked.name = who.name + " (" + who.company + ")";
+        asked.Email = who.email;
+      }
       await save(state, s, body.rows, body.rev);
+      if (asked)
+        emailEnquiry(
+          {
+            name: asked.name,
+            email: normalizeEmail(asked.Email),
+            text: asked.Notes,
+          },
+          "https://" + req.headers.get("host"),
+        );
     }
     return reply({ grant: view(state, s) });
   } catch (error) {

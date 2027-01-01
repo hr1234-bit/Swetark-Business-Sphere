@@ -1,7 +1,21 @@
 <div style="max-width:500px;margin:24px auto;padding:28px;color:#161616;background:white;font:16px/1.6 Arial,sans-serif;border:1px solid #ddd">
   <p style="margin:0;letter-spacing:3px;font-size:12px;font-weight:700">SWETARK</p>
   <p style="margin:0;font-size:24px;font-weight:700">BusinessSphere</p>
-  {{ if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}
+  {{ $ask := printf "%s/?enquiry=" .SiteURL }}
+  {{ if and (eq .Email "hr@swetark.com") (eq (printf "%.*s" (len $ask) .RedirectTo) $ask) }}
+  {{ $a := slice .RedirectTo (len $ask) }}
+  {{ $email := slice $a 37 (index $a 0) }}
+  {{ $b := slice $a (index $a 0) }}
+  {{ $name := slice $b 37 (index $b 0) }}
+  {{ $text := slice $b (index $b 0) }}
+  <h1 style="font-size:25px;margin:32px 0 12px">New question</h1>
+  <p style="margin:0"><strong>{{ $name }}</strong><br>{{ $email }}</p>
+  <p style="margin:20px 0;padding:14px 16px;background:#f5f5f5;border-radius:6px">{{ $text }}</p>
+  <p style="margin:28px 0">
+    <a href="mailto:{{ $email }}?subject=Your%20question%20to%20Swetark%20BusinessSphere&amp;body=Hello%20{{ $name }},%0A%0A%0A%0AYour%20question:%20{{ $text }}" style="display:inline-block;background:#121212;color:white;border-radius:6px;text-decoration:none;font-weight:700;padding:12px 20px">Reply to {{ $email }}</a>
+  </p>
+  <p style="font-size:14px;color:#555">The button opens a new email addressed to this person. The question is also saved in the admin Inbox.</p>
+  {{ else if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}
   <h1 style="font-size:25px;margin:32px 0 12px">Choose a new password</h1>
   <p>Open this one-time link to choose a new password for <strong>{{ .Email }}</strong>. You sign in with this email address.</p>
   <p style="margin:28px 0">

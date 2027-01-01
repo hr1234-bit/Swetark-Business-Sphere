@@ -528,7 +528,7 @@ function Content() {
   }
 }
 function Overview() {
-  const { list: all, company, admin, page } = useStore();
+  const { list: all, company, admin, page, access } = useStore();
   const [scope, filter] = useState("");
   const list = (kind: string) =>
     all(kind).filter((r) => !scope || r.org === scope);
@@ -777,7 +777,11 @@ function Overview() {
                 <>
                   <h3>Know Your Business · {pct}%</h3>
                   <progress max={100} value={pct} />
-                  <Link to="Know Your Business">Continue answers</Link>
+                  <Link to="Know Your Business">
+                    {access.session?.member
+                      ? "View answers"
+                      : "Continue answers"}
+                  </Link>
                   <p>
                     Active chair assignments ·{" "}
                     {jobs.filter((j) => j.Chair && active(j)).length}

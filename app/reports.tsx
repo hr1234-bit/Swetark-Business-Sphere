@@ -2,6 +2,7 @@
 import { areas, groups, quadrants, Row, split } from "./model";
 import { Facts, Form, Link, List, Title, showDate, useStore } from "./ui";
 import { questions } from "./registration-data";
+import { ViewOnly } from "./help";
 export const completion = (r: Row = {}) =>
   Math.round(
     (100 *
@@ -97,6 +98,38 @@ function quarters(saved?: string) {
   return saved && !recent.includes(saved) ? [saved, ...recent] : recent;
 }
 export function Know() {
+  const { access } = useStore();
+  return access.session?.member ? <KnowAnswers /> : <KnowForm />;
+}
+function KnowAnswers() {
+  const v = useStore().list("KYO")[0] || {};
+  return (
+    <>
+      <ViewOnly />
+      {questions.map(([title, ...fields], n) => (
+        <section className="card" key={title}>
+          <h3>
+            {n + 1}. {sections[n]}
+          </h3>
+          <dl>
+            {fields
+              .map((q) => q.split("/")[0])
+              .map((k) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>
+                    {(v[k] || "").split("|").filter(Boolean).join(", ") ||
+                      "Not answered"}
+                  </dd>
+                </div>
+              ))}
+          </dl>
+        </section>
+      ))}
+    </>
+  );
+}
+function KnowForm() {
   const { list, save } = useStore(),
     old = list("KYO")[0] || {};
   const [v, set] = useState<Row>(old),

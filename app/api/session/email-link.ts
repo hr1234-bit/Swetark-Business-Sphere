@@ -45,6 +45,57 @@ export function sendResetLink(email: string, origin: string, ids: string[]) {
   );
 }
 
+// Keep one line, and nothing a mail template or web address could act on.
+function plain(value: string, bytes: number) {
+  let text = value
+    .replace(/\s*[\r\n]+\s*/g, " / ")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/#/g, "No. ")
+    .replace(/</g, "\u2039")
+    .replace(/>/g, "\u203a")
+    .replace(/"/g, "\u201d")
+    .trim();
+  while (Buffer.byteLength(text) > bytes)
+    text = [...text].slice(0, -1).join("");
+  return text;
+}
+
+// Mail templates can only cut text at a position. So each field is preceded by
+// 36 or 37 fixed characters, and one character whose code is where it ends.
+const filler = "-".repeat(36);
+export function enquiryRedirect(
+  origin: string,
+  enquiry: { name: string; email: string; text: string },
+) {
+  const name = plain(enquiry.name, 80) || "Website visitor";
+  const end = (value: string) =>
+    String.fromCharCode(37 + Buffer.byteLength(value));
+  return (
+    origin +
+    "/?enquiry=" +
+    end(enquiry.email) +
+    filler +
+    enquiry.email +
+    end(name) +
+    filler +
+    name +
+    plain(enquiry.text, 1800)
+  );
+}
+
+// The one-time code this service creates is not part of the enquiry email.
+export function sendEnquiryLink(
+  mailbox: string,
+  origin: string,
+  enquiry: { name: string; email: string; text: string },
+) {
+  return auth(
+    "otp",
+    { email: mailbox, create_user: true },
+    "?redirect_to=" + encodeURIComponent(enquiryRedirect(origin, enquiry)),
+  );
+}
+
 export async function redeemLink(hash: string) {
   const response = await auth("verify", { type: "email", token_hash: hash });
   if (response.status === 429 || response.status >= 500)

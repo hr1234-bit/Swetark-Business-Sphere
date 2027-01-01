@@ -211,9 +211,11 @@ function Contact() {
               Tell us about the role you need to fill, the team you’re building
               or the business question you’d like to discuss.
             </p>
-            <a className={h.black} href="https://swetark.com/contact-us/">
-              Open Swetark’s enquiry form <ArrowUpRight size={17} />
-            </a>
+            {publicOnly && (
+              <a className={h.black} href="https://swetark.com/contact-us/">
+                Open Swetark’s enquiry form <ArrowUpRight size={17} />
+              </a>
+            )}
           </div>
           <div className={s.channels}>
             <a href="tel:+916352730431">
@@ -240,6 +242,28 @@ function Contact() {
           </div>
         </div>
       </div>
+      {!publicOnly && (
+        <div className={h.wrap}>
+          <details className={s.draft} open>
+            <summary>Ask us a question</summary>
+            <p>
+              Type your question here. It goes straight to our team, and we
+              reply to your email address.
+            </p>
+            <Form
+              fields="*name:Your name|*Email:Your email|*Notes:Your question"
+              submit="Send question"
+              onSave={(r) =>
+                save(
+                  [{ ...r, kind: "Enquiry", org: "", status: "New" }],
+                  "Question sent. We will reply by email.",
+                  "Home",
+                )
+              }
+            />
+          </details>
+        </div>
+      )}
       <section className={s.band}>
         <div className={h.wrap}>
           <div className={h.label}>GIFT City, Gujarat</div>
@@ -267,28 +291,6 @@ function Contact() {
           </div>
         </div>
       </section>
-      {!publicOnly && (
-        <div className={h.wrap}>
-          <details className={s.draft}>
-            <summary>Send an enquiry from this page</summary>
-            <p>
-              Your message goes to the Swetark admin inbox on this site. You can
-              also use the phone number, email links or enquiry form above.
-            </p>
-            <Form
-              fields="*name:Contact name|*Email|*Notes:Your enquiry"
-              submit="Send enquiry"
-              onSave={(r) =>
-                save(
-                  [{ ...r, kind: "Enquiry", org: "", status: "New" }],
-                  "Enquiry sent",
-                  "Home",
-                )
-              }
-            />
-          </details>
-        </div>
-      )}
     </>
   );
 }

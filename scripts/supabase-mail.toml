@@ -7,9 +7,9 @@ enabled = true
 enable_confirmations = true
 
 [auth.email.template.confirmation]
-subject = '{{ if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}Reset your BusinessSphere password{{ else }}Verify your email for Swetark BusinessSphere{{ end }}'
+subject = '{{ $ask := printf "%s/?enquiry=" .SiteURL }}{{ if and (eq .Email "hr@swetark.com") (eq (printf "%.*s" (len $ask) .RedirectTo) $ask) }}{{ $a := slice .RedirectTo (len $ask) }}New question from {{ slice $a 37 (index $a 0) }}{{ else if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}Reset your BusinessSphere password{{ else }}Verify your email for Swetark BusinessSphere{{ end }}'
 content_path = "./supabase/templates/verify-email.html"
 
 [auth.email.template.magic_link]
-subject = '{{ if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}Reset your BusinessSphere password{{ else }}Verify your email for Swetark BusinessSphere{{ end }}'
+subject = '{{ $ask := printf "%s/?enquiry=" .SiteURL }}{{ if and (eq .Email "hr@swetark.com") (eq (printf "%.*s" (len $ask) .RedirectTo) $ask) }}{{ $a := slice .RedirectTo (len $ask) }}New question from {{ slice $a 37 (index $a 0) }}{{ else if gt (len .RedirectTo) (len (printf "%s/?reset=" .SiteURL)) }}Reset your BusinessSphere password{{ else }}Verify your email for Swetark BusinessSphere{{ end }}'
 content_path = "./supabase/templates/verify-email.html"

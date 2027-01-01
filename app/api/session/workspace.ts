@@ -553,7 +553,9 @@ export async function save(
     invalidate.add(r.id);
   };
   if (kind === "Enquiry" && !x.id) {
-    check(x.name && x.Email && x.Notes);
+    check(x.name && x.Notes, "Enter your name and question.");
+    x.Email = normalizeEmail(x.Email);
+    check(x.Email, emailError);
     put({
       kind,
       name: x.name,
@@ -579,7 +581,12 @@ export async function save(
         "Your membership is inactive. Please contact Swetark to restore access.",
       );
     if (isTeamMember(state, s))
-      check(!["Member", "Organisation"].includes(kind));
+      check(
+        !["Member", "Organisation", "KYO", "Department", "Chair"].includes(
+          kind,
+        ),
+        "Only the owner or a team lead can change organisation details.",
+      );
     x.org = old?.org ?? org;
     if (kind === "Organisation") {
       if (staff) {

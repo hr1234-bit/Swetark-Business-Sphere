@@ -1,3 +1,4 @@
+import { Help, ViewOnly } from "./help";
 import {
   departmentFields,
   chairFields,
@@ -98,6 +99,9 @@ function Manager({
 }) {
   const { save, list, id, access } = useStore();
   const noun = nouns[kind] || kind.toLowerCase();
+  // Team members see the company structure. Owners and team leads change it.
+  const locked =
+    !!access.session?.member && ["Department", "Chair"].includes(kind);
   const selected =
     kind === "Chair" && id ? list(kind).find((c) => c.id === id) : undefined;
   const editor = (r?: Row) => (
@@ -125,9 +129,10 @@ function Manager({
   );
   return (
     <>
+      {locked && <ViewOnly />}
       {selected ? (
         <Link to="Chairs">All chairs</Link>
-      ) : (
+      ) : locked ? null : (
         <section className="card">{editor()}</section>
       )}
       <List rows={selected ? [selected] : list(kind)}>
@@ -144,9 +149,11 @@ function Manager({
                       {c.name}
                     </Link>
                   ))}
-                <Link to="Chairs" id={r.id}>
-                  + Chair
-                </Link>
+                {!locked && (
+                  <Link to="Chairs" id={r.id}>
+                    + Chair
+                  </Link>
+                )}
               </div>
             )}
             {kind === "Chair" && (
@@ -178,7 +185,7 @@ function Manager({
                 {r.Login && <MemberPassword member={r} />}
               </>
             )}
-            {editor(r)}
+            {!locked && editor(r)}
           </>
         )}
       </List>
@@ -276,8 +283,12 @@ export default function Manage() {
         Model: chairModels,
       };
       return !options.Department.length ? (
-        <Link to="Departments">Create a department first</Link>
-      ) : dept ? (
+        access.session?.member ? (
+          <ViewOnly />
+        ) : (
+          <Link to="Departments">Create a department first</Link>
+        )
+      ) : dept && !access.session?.member ? (
         <article className="card">
           <Form
             fields={fields}
@@ -545,6 +556,7 @@ export default function Manage() {
               </>
             )}
           </div>
+          {!admin && <Help />}
           <AccountTools />
           {!admin && (
             <Manager
@@ -591,6 +603,17 @@ export default function Manage() {
             <>
               <Title row={r} />
               <Facts row={r} />
+              {r.Email && (
+                <a
+                  href={
+                    "mailto:" +
+                    r.Email +
+                    "?subject=Your%20question%20to%20Swetark%20BusinessSphere"
+                  }
+                >
+                  Reply by email
+                </a>
+              )}
               {r.status !== "Reviewed" && (
                 <button
                   onClick={() =>
