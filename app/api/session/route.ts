@@ -113,7 +113,10 @@ function derive(password: string, salt: Buffer) {
 function reply(data: unknown, status = 200) {
   return NextResponse.json(data, {
     status,
-    headers: { "Cache-Control": "private, no-store" },
+    headers: {
+      "Cache-Control": "private, no-store",
+      "X-Build": process.env.NEXT_PUBLIC_BUILD ?? "",
+    },
   });
 }
 function mutateAllowed(req: NextRequest) {

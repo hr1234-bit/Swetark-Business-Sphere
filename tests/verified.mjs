@@ -475,6 +475,40 @@ try {
     }),
     403,
   );
+  // A tab from before a deployment loads the new version when it is reopened,
+  // and explains itself if someone signs in first.
+  const stale = await (await browser.newContext()).newPage();
+  stale.setDefaultTimeout(9000);
+  await stale.goto(base + "/#Login");
+  await stale.locator("#workspace-id").waitFor();
+  await stale.route("**/api/session*", async (route) => {
+    if (route.request().method() === "POST")
+      return route.fulfill({ status: 500, headers: { "X-Build": "next" } });
+    const response = await route.fetch();
+    return route.fulfill({
+      response,
+      headers: { ...response.headers(), "x-build": "next" },
+    });
+  });
+  const reopen = () =>
+    stale.evaluate(() => {
+      window.before = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  await stale.locator("#workspace-id").fill("ravi@example.test");
+  await reopen();
+  await stale.waitForTimeout(1200);
+  assert(await stale.evaluate(() => window.before), "Typed text is kept");
+  await stale.locator("#workspace-password").fill("Any password 1");
+  await stale.getByRole("button", { name: "Sign in", exact: true }).click();
+  await stale.getByText("This page was updated. Reload it").waitFor();
+  await stale.locator("#workspace-id").fill("");
+  await stale.locator("#workspace-password").fill("");
+  await Promise.all([stale.waitForEvent("load"), reopen()]);
+  await stale.locator("#workspace-id").waitFor();
+  await reopen();
+  await stale.waitForTimeout(1200);
+  assert(await stale.evaluate(() => window.before), "Reloads only once");
   // The administrator is one mailbox. The original ID and password are dead.
   const adminPage = await (await browser.newContext()).newPage();
   adminPage.setDefaultTimeout(9000);

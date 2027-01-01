@@ -60,6 +60,27 @@ export class ConfirmEmail extends Error {
     super("Confirm your email to sign in.");
   }
 }
+// A tab opened before a deployment still runs the previous version.
+function outdated(response: Response) {
+  const build = response.headers.get("X-Build");
+  return !!build && build !== process.env.NEXT_PUBLIC_BUILD && build;
+}
+// Load the new version when someone returns to the tab, unless they have typed
+// something. Each version is tried once, so a cached page cannot loop.
+async function updatePage() {
+  try {
+    const build = outdated(await fetch("/api/session?signup"));
+    if (!build || sessionStorage.getItem("sphere-build") === build) return;
+    const typed = [
+      ...document.querySelectorAll<HTMLInputElement>(
+        "input:not([type=checkbox], [type=radio]), textarea",
+      ),
+    ].some((field) => field.value);
+    if (typed) return;
+    sessionStorage.setItem("sphere-build", build);
+    location.reload();
+  } catch {}
+}
 const endpoint = "/api/session";
 const channel = "businesssphere-access";
 const offline = "Unable to reach the server. Check your connection and reload.";
@@ -228,8 +249,10 @@ export function useSession() {
   useEffect(() => {
     if (publicOnly) return;
     void Promise.resolve().then(refresh);
-    const sync = () => {
-      if (!document.hidden) void refresh();
+    const sync = (event: Event) => {
+      if (document.hidden) return;
+      void refresh();
+      if (event.type === "visibilitychange") void updatePage();
     };
     const messages =
       typeof BroadcastChannel === "undefined"
@@ -312,7 +335,11 @@ export function useSession() {
             ? "Incorrect ID or password."
             : "Incorrect email or password.",
         );
-      throw Error("Sign-in is unavailable. Please try again.");
+      throw Error(
+        outdated(response)
+          ? "This page was updated. Reload it, then sign in again."
+          : "Sign-in is unavailable. Please try again.",
+      );
     }
     const { recovery, ...data } = (await response.json()) as Grant & {
       recovery?: string;
