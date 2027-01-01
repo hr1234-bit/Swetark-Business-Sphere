@@ -144,7 +144,6 @@ try {
       0,
     );
     const links = await p.locator("header nav > a").allTextContents();
-    assert.match(links.pop(), /^(Sign in|Dashboard|Resume setup)$/);
     assert.deepEqual(links, [
       "About Us",
       "Vision",

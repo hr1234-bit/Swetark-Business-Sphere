@@ -603,26 +603,29 @@ export default function Manage() {
             <>
               <Title row={r} />
               <Facts row={r} />
-              {r.Email && (
-                <a
-                  href={
-                    "mailto:" +
-                    r.Email +
-                    "?subject=Your%20question%20to%20Swetark%20BusinessSphere"
-                  }
-                >
-                  Reply by email
-                </a>
-              )}
-              {r.status !== "Reviewed" && (
-                <button
-                  onClick={() =>
-                    save([{ ...r, status: "Reviewed" }], "Enquiry reviewed")
-                  }
-                >
-                  Mark reviewed
-                </button>
-              )}
+              <div className="row">
+                {r.Email && (
+                  <a
+                    className="btn"
+                    href={
+                      "mailto:" +
+                      r.Email +
+                      "?subject=Your%20question%20to%20Swetark%20BusinessSphere"
+                    }
+                  >
+                    Reply by email
+                  </a>
+                )}
+                {r.status !== "Reviewed" && (
+                  <button
+                    onClick={() =>
+                      save([{ ...r, status: "Reviewed" }], "Enquiry reviewed")
+                    }
+                  >
+                    Mark reviewed
+                  </button>
+                )}
+              </div>
             </>
           )}
         </List>

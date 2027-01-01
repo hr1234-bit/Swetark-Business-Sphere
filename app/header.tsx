@@ -153,11 +153,6 @@ export function Header({
               Create account
             </a>
           )}
-          {showWorkspace && ((!publicOnly && showStart) || !!session) && (
-            <a className={s.mobileOnly} href={workspace} onClick={close}>
-              {workspaceLabel}
-            </a>
-          )}
           <div
             className={s.explore}
             onBlur={(e) => {
@@ -234,7 +229,7 @@ export function Header({
               href={workspace}
               data-tour="workspace"
               className={
-                publicOnly || (!session && !showStart) ? s.black : s.desktop
+                publicOnly || (!session && !showStart) ? s.black : s.signIn
               }
               onClick={close}
             >

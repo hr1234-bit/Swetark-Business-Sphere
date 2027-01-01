@@ -45,7 +45,7 @@ const tours: Record<TourName, Step[]> = {
     },
     {
       title: "Already registered?",
-      text: "Sign in with your email and password. On a phone, the link is in this menu.",
+      text: "Sign in with your email and password.",
       target: "[data-tour=workspace], [data-tour=menu]",
     },
     {

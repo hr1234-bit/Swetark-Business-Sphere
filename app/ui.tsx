@@ -170,7 +170,7 @@ export function Facts({ row }: { row: Row }) {
   return (
     <dl>
       {facts.map(([k, v]) => (
-        <div key={k}>
+        <div key={k} data-long={/.{27}|\S{15}/.test(String(v)) || undefined}>
           <dt>{factLabel(k)}</dt>
           <dd>{showDate(v)}</dd>
         </div>

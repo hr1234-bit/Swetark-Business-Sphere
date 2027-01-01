@@ -701,9 +701,6 @@
     font-size: clamp(40px, 11.5vw, 65px);
     margin: 19px 0;
   }
-  .label {
-    font-size: 10px;
-  }
   .paths .wrap,
   .library,
   .planner .wrap,
@@ -769,9 +766,6 @@
     gap: 10px;
     font-size: 16px;
   }
-  .sheetHead {
-    font-size: 10px;
-  }
   .sheet {
     padding: 20px;
   }
@@ -788,11 +782,75 @@
     width: 100%;
   }
 }
-@media (max-width: 480px) {
+/* Phones and tablets: sign-in stays in the header, and links get finger-sized areas. */
+@media (max-width: 940px) {
+  .header .signIn {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid #c9c9c9;
+    border-radius: 6px;
+    font-family: Outfit, sans-serif;
+    white-space: nowrap;
+  }
   .header .black {
+    min-height: 44px;
+  }
+  .textLink {
+    padding: 15px 0 5px;
+  }
+  .label,
+  .linkGroup > span,
+  .sheetHead {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+  }
+  .directory > div {
+    gap: 0;
+  }
+  .directory > div > :is(a, strong) {
+    min-height: 44px;
+    margin: 0;
+    align-content: center;
+  }
+  .directory > div > p {
+    margin: 12px 0 6px;
+  }
+  .social {
+    gap: 0;
+    margin: 0 0 0 -13px;
+  }
+  .social a {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+  .legal {
+    gap: 4px 20px;
+  }
+  .legal a {
+    min-height: 44px;
+  }
+}
+@media (max-width: 480px) {
+  .header .black,
+  .header .signIn {
     font-size: 13px;
-    padding: 10px 12px;
+    padding: 6px 11px;
     gap: 7px;
+  }
+  /* Two short lines leave room for the full name and the sign-in button. */
+  .header .signIn + .black {
+    max-width: 72px;
+    min-width: 0;
+    text-align: center;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .header .signIn + .black svg {
+    display: none;
   }
   .actions {
     gap: 6px;
@@ -805,15 +863,21 @@
 }
 @media (max-width: 385px) {
   .header .black {
-    padding-inline: 9px;
-    font-size: 12px;
     white-space: nowrap;
   }
   .header .black svg {
     display: none;
   }
+  .header .signIn {
+    padding-inline: 9px;
+  }
   .header .wrap > a:first-child > span {
     font-size: 15px;
+  }
+}
+@media (max-width: 350px) {
+  .header .wrap:has(.signIn) > a:first-child > span > span {
+    display: none;
   }
 }
 

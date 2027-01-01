@@ -351,3 +351,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 940px) {
+  .draft summary {
+    padding-block: 12px;
+  }
+}

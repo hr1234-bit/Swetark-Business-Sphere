@@ -16,6 +16,7 @@
     "test:hosted": "node --env-file=.env.hosted.local tests/hosted.mjs",
     "test:tour": "node tests/tour.mjs",
     "test:sections": "node tests/home-sections.mjs",
+    "test:phone": "node tests/phone.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {

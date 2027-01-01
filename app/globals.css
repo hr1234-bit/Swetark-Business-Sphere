@@ -333,6 +333,9 @@ details > form,
 .card > .btn {
   margin-top: 16px;
 }
+.card > details:only-child {
+  margin-top: 0;
+}
 label {
   display: block;
   font-size: 14px;
@@ -1373,5 +1376,38 @@ aside a:focus-visible {
   .menuShade,
   .copyValue {
     display: none;
+  }
+}
+
+/* Phones and tablets */
+@media (max-width: 940px) {
+  summary {
+    padding-block: 11px;
+  }
+  aside nav small,
+  .planTier dt,
+  .notificationBell span {
+    font-size: 12px;
+  }
+  aside nav small {
+    letter-spacing: 0.1em;
+  }
+}
+/* iPhones zoom the page when a field's text is smaller than 16px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
+@media (max-width: 780px) {
+  .workspace article dl,
+  .workspace .card dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+  }
+  .workspace dl > [data-long] {
+    grid-column: 1/-1;
   }
 }
