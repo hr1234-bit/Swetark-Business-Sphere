@@ -30,9 +30,6 @@ function Confirm({ close }: { close: () => void }) {
   } = useStore();
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
-  const [unsaved] = useState(
-    () => !!document.querySelector("[data-registration-dirty=true]"),
-  );
   useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -50,7 +47,6 @@ function Confirm({ close }: { close: () => void }) {
       ref={dialog}
       className={s.confirm}
       aria-labelledby="sign-out-title"
-      aria-describedby="sign-out-text"
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) close();
@@ -61,12 +57,6 @@ function Confirm({ close }: { close: () => void }) {
     >
       <div className={s.body}>
         <h2 id="sign-out-title">Do you want to sign out?</h2>
-        <p id="sign-out-text">
-          {unsaved
-            ? "Unsaved changes on this step will be lost. "
-            : "Anything you have typed but not saved will be lost. "}
-          You will need your password to sign in again.
-        </p>
         <div className={s.actions}>
           <button type="button" autoFocus disabled={busy} onClick={close}>
             Stay signed in
