@@ -778,6 +778,64 @@ export async function PUT(req: NextRequest) {
           email: hosted ? target.email : undefined,
         },
       });
+    } else if (body.action === "memberPassword") {
+      // Owners and team leads set a password for a login in their own company.
+      const password = body.password;
+      if (
+        s?.account !== "Client" ||
+        isTeamMember(state, s) ||
+        typeof password !== "string" ||
+        password.length > 256
+      )
+        return reply(null, 403);
+      if (await limited("member-password:" + s.loginId, 8))
+        return reply(
+          { error: "Too many changes. Try again in a minute." },
+          429,
+        );
+      const hash = await hashed(password);
+      const latest = await load(),
+        org = organisation(latest, s);
+      const member = latest.db.rows.find(
+        (r) => r.id === body.member && r.kind === "Member" && r.org === org,
+      );
+      const target = clientLogins(latest).find(
+        (c) => c.id === member?.Login && c.org === org && c.active,
+      );
+      if (
+        !org ||
+        !(await current(req, latest)) ||
+        isTeamMember(latest, s) ||
+        !member ||
+        !target ||
+        target.id === s.loginId ||
+        latest.users[target.id]?.member !== member.id
+      )
+        return reply(null, 403);
+      if (
+        password.trim().length < 10 ||
+        password.toUpperCase().includes(target.id)
+      )
+        return reply(
+          { error: "Use at least 10 characters and leave the Client ID out." },
+          422,
+        );
+      if (latest.rev !== body.rev)
+        return reply(
+          { error: "Newer changes were saved. Check the page and try again." },
+          409,
+        );
+      latest.users[target.id] = {
+        ...latest.users[target.id],
+        account: "Client",
+        hash,
+        recovery: undefined,
+        temporary: true,
+      };
+      log(latest, s, "Team password changed · " + member.name, org, member.id);
+      await persist(latest);
+      await revoke(target.id);
+      return reply({ grant: view(latest, s) });
     } else if (body.action === "toggleStaff") {
       const u = state.users[body.target];
       if (

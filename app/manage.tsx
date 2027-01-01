@@ -5,7 +5,12 @@ import {
   memberFields,
   memberOptions,
 } from "./registration-data";
-import { AccountTools, ClientLogins, IssueAccess } from "./account-tools";
+import {
+  AccountTools,
+  ClientLogins,
+  IssueAccess,
+  MemberPassword,
+} from "./account-tools";
 import { useState } from "react";
 import { groups, Row, split, types } from "./model";
 import {
@@ -162,7 +167,10 @@ function Manager({
               </>
             )}
             {kind === "Member" && r.status === "Active" && (
-              <IssueAccess member={r.id} existing={!!r.Login} />
+              <>
+                <IssueAccess member={r.id} existing={!!r.Login} />
+                {r.Login && <MemberPassword member={r} />}
+              </>
             )}
             {editor(r)}
           </>

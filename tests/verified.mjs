@@ -304,14 +304,14 @@ try {
     });
     return { status: r.status(), body: await r.json() };
   };
-  const invite = async (name, address) => {
+  const invite = async (name, address, role = "Team member") => {
     const saved = await change({
       rows: [
         {
           kind: "Member",
           name,
           Email: address,
-          Role: "Team member",
+          Role: role,
           status: "Active",
         },
       ],
@@ -337,6 +337,71 @@ try {
     409,
     "One login per email",
   );
+  // The owner or a team lead can set a member's password from Team.
+  const rows = async (page) =>
+    (await (await page.request.get(base + "/api/session")).json()).db.rows;
+  const ravi = (await rows(owner)).find((r) => r.name === "Ravi");
+  await owner.goto(base + "/#Team");
+  await owner.reload();
+  const raviCard = owner
+    .locator("details")
+    .filter({ hasText: "Choose a new password for Ravi" })
+    .last();
+  await owner.getByText("Ravi", { exact: true }).first().waitFor();
+  if (!(await raviCard.locator("summary").isVisible()))
+    await owner.getByText("Ravi", { exact: true }).first().click();
+  await raviCard.locator("summary").click();
+  const chosen = "Chosen " + randomBytes(8).toString("hex");
+  await raviCard.locator("[name=password]").fill(chosen);
+  await raviCard.locator("[name=confirmPassword]").fill(chosen + "x");
+  await raviCard.getByRole("button", { name: "Save password" }).click();
+  await raviCard.getByText("Passwords do not match").waitFor();
+  await raviCard.locator("[name=confirmPassword]").fill(chosen);
+  await raviCard.getByRole("button", { name: "Save password" }).click();
+  await raviCard.getByText(/Password changed/).waitFor();
+  if (process.env.TEAM_SHOT)
+    await owner.screenshot({ path: process.env.TEAM_SHOT, fullPage: true });
+  assert.equal(
+    await (await visitor.request.get(base + "/api/session")).json(),
+    null,
+    "The member is signed out",
+  );
+  const asRavi = (password) =>
+    enter(visitor, { loginId: "ravi@example.test", password });
+  assert.equal(await asRavi(team.body.issued.password), 401);
+  assert.equal(await asRavi(chosen), 200);
+  const put = async (page, data) => {
+    const grant = await (await page.request.get(base + "/api/session")).json();
+    return (
+      await page.request.put(base + "/api/session", {
+        headers: { origin: base },
+        data: {
+          action: "memberPassword",
+          password: "Another password 1",
+          loginId: grant.loginId,
+          rev: grant.rev,
+          ...data,
+        },
+      })
+    ).status();
+  };
+  assert.equal(await put(visitor, { member: ravi.id }), 403, "Not a member");
+  assert.equal(await put(forgot, { member: ravi.id }), 403, "Other company");
+  assert.equal(await put(owner, { member: ravi.id, password: "short" }), 422);
+  const sita = await invite("Sita", "sita@example.test", "Team lead");
+  assert.equal(sita.status, 200);
+  const sitaRow = sita.body.grant.db.rows.find((r) => r.name === "Sita");
+  const lead = await (await browser.newContext()).newPage();
+  assert.equal(
+    await enter(lead, {
+      loginId: "sita@example.test",
+      password: sita.body.issued.password,
+    }),
+    200,
+  );
+  assert.equal(await put(lead, { member: ravi.id }), 200, "Team leads can");
+  assert.equal(await put(lead, { member: sitaRow.id }), 403, "Use Settings");
+  assert.equal(await asRavi("Another password 1"), 200);
   // The administrator is one mailbox. The original ID and password are dead.
   const adminPage = await (await browser.newContext()).newPage();
   adminPage.setDefaultTimeout(9000);

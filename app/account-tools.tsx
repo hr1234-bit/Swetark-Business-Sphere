@@ -1,3 +1,4 @@
+import type { Row } from "./model";
 import { useState } from "react";
 import { useStore, CopyValue } from "./ui";
 import { recoveryRequest } from "./session";
@@ -60,6 +61,116 @@ export function IssueAccess({
       )}
       {error && <p aria-live="polite">{error}</p>}
     </div>
+  );
+}
+
+// Shown to the owner and team leads. Members never see the Team page.
+export function MemberPassword({ member }: { member: Row }) {
+  const { access } = useStore();
+  const [visible, show] = useState(false);
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  const [done, setDone] = useState("");
+  if (access.session?.account !== "Client") return null;
+  if (member.Login === access.session.loginId)
+    return (
+      <p>
+        This is your own login. Change your password in{" "}
+        <a href="#Settings">Settings</a>.
+      </p>
+    );
+  const field = "member-password-" + member.id;
+  return (
+    <details>
+      <summary>Change password</summary>
+      <p>
+        Choose a new password for {member.name}. Their old password stops
+        working and they are signed out.
+      </p>
+      <form
+        className="memberPassword"
+        onInput={() => {
+          warn("");
+          setDone("");
+        }}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          const data = new FormData(form);
+          const password = String(data.get("password"));
+          if (password.trim().length < 10)
+            return warn("Use at least 10 characters for the password.");
+          if (password !== data.get("confirmPassword"))
+            return warn("Passwords do not match. Please try again.");
+          wait(true);
+          warn("");
+          try {
+            await access.commit({
+              action: "memberPassword",
+              member: member.id,
+              password,
+            });
+            form.reset();
+            show(false);
+            setDone(
+              "Password changed. Give it to " +
+                member.name +
+                " privately. They sign in with " +
+                member.Email +
+                ".",
+            );
+          } catch (err) {
+            warn(
+              err instanceof Error
+                ? err.message
+                : "Could not change the password. Try again.",
+            );
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <div className="grid">
+          <div>
+            <label htmlFor={field}>New password *</label>
+            <input
+              id={field}
+              name="password"
+              type={visible ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="At least 10 characters"
+              maxLength={256}
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor={field + "-confirm"}>Confirm password *</label>
+            <input
+              id={field + "-confirm"}
+              name="confirmPassword"
+              type={visible ? "text" : "password"}
+              autoComplete="new-password"
+              maxLength={256}
+              required
+            />
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="formError">
+            {error}
+          </p>
+        )}
+        <div className="row">
+          <button className="primary" disabled={busy}>
+            {busy ? "Please wait…" : "Save password"}
+          </button>
+          <button type="button" onClick={() => show(!visible)}>
+            {visible ? "Hide password" : "Show password"}
+          </button>
+        </div>
+      </form>
+      {done && <p role="status">{done}</p>}
+    </details>
   );
 }
 

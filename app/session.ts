@@ -303,7 +303,12 @@ export function useSession() {
     change:
       | { rows: Row[] }
       | { action: "markRead"; ids: string[] }
-      | { action: string; member?: string; target?: string }
+      | {
+          action: string;
+          member?: string;
+          target?: string;
+          password?: string;
+        }
       | { action: "registration"; registration: Registration; finish: boolean },
   ) {
     if (busy.current) throw Error("A change is being saved. Please try again.");

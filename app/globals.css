@@ -669,6 +669,15 @@ nav,
   margin: 5px 0 0;
   font-size: 14px;
 }
+.memberPassword {
+  display: grid;
+  gap: 18px;
+  margin-block: 16px;
+}
+.memberPassword .grid {
+  gap: 18px 22px;
+  margin: 0;
+}
 .login-photo {
   position: absolute;
   inset: 0 54% 0 0;
