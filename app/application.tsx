@@ -127,7 +127,8 @@ export default function Application({
       const next = route();
       navigate(next);
       toggle(false);
-      if (!document.getElementById(next[0])) window.scrollTo(0, 0);
+      if (!document.getElementById(next[0]))
+        window.scrollTo({ top: 0, behavior: "instant" });
     }
     update();
     window.addEventListener("hashchange", update);

@@ -7,7 +7,7 @@ import { emailError, emailPattern } from "./email";
 import { ConfirmEmail, recoveryRequest } from "./session";
 import ResetByEmail from "./reset";
 import { SignOut } from "./sign-out";
-import team from "../public/swetark-team.png";
+import team from "../public/swetark-team.webp";
 import s from "./sign-in.module.css";
 
 export default function SignIn() {
@@ -75,6 +75,9 @@ export default function SignIn() {
       <section className="card narrow">
         <div className="login-photo" aria-hidden="true">
           <Image
+            unoptimized
+            loading="eager"
+            decoding="sync"
             src={team}
             alt=""
             fill
@@ -95,6 +98,9 @@ export default function SignIn() {
     <section className="card narrow">
       <div className="login-photo" aria-hidden="true">
         <Image
+          unoptimized
+          loading="eager"
+          decoding="sync"
           src={team}
           alt=""
           fill

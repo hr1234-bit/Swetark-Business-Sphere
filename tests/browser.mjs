@@ -129,8 +129,7 @@ try {
   }
   const backHome = p.getByRole("link", { name: "Back to home", exact: true });
   async function checkCover() {
-    await p.locator('[data-section="Home"]:not([inert])').waitFor();
-    await p.locator("[data-section][inert]").waitFor({ state: "detached" });
+    await p.waitForFunction(() => window.scrollY === 0);
     await p
       .locator("#top main")
       .getByText("The role stays.", { exact: true })
@@ -138,7 +137,7 @@ try {
     assert.equal(
       await p
         .locator(
-          "main a, main button, main [tabindex], main input, main select, main summary, main nav, footer",
+          '[data-section="Home"] :is(a, button, input, select, summary, nav), footer',
         )
         .count(),
       0,
@@ -154,9 +153,7 @@ try {
     assert.equal(await p.locator("header img").count(), 1);
     assert(
       await p.evaluate(
-        () =>
-          document.documentElement.scrollWidth <= innerWidth &&
-          document.documentElement.scrollHeight <= innerHeight,
+        () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
   }
@@ -200,7 +197,14 @@ try {
         .getByRole("link", { name, exact: true })
         .click();
       await p.getByRole("heading", { name, exact: true, level: 1 }).waitFor();
-      await p.locator("[data-section][inert]").waitFor({ state: "detached" });
+      await p.waitForFunction(
+        (name) =>
+          Math.abs(
+            document.getElementById(name).getBoundingClientRect().top -
+              document.querySelector("header").offsetHeight,
+          ) <= 2,
+        name,
+      );
       assert(await backHome.isVisible());
       assert.equal(
         await p.locator("header [aria-current=page]").textContent(),

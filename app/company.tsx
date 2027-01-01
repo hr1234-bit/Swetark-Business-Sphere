@@ -10,8 +10,8 @@ import {
 } from "lucide-react";
 
 import { publicOnly } from "./site-mode";
-import portrait from "./swetang-pandya-portrait.png";
-import team from "../public/swetark-team.png";
+import portrait from "./swetang-pandya-portrait.webp";
+import team from "../public/swetark-team.webp";
 import h from "./home.module.css";
 import s from "./company.module.css";
 
@@ -48,12 +48,13 @@ function About() {
           </div>
           <div className={s.photo}>
             <Image
+              unoptimized
+              loading="eager"
+              decoding="sync"
               src={team}
               alt=""
               fill
               sizes="(max-width: 780px) 90vw, 45vw"
-              loading="eager"
-              placeholder="blur"
             />
           </div>
         </div>
@@ -144,11 +145,12 @@ function Message() {
         <figure>
           <div className={s.photo}>
             <Image
+              unoptimized
+              loading="eager"
+              decoding="sync"
               src={portrait}
               alt="CA Swetang Pandya"
               sizes="(max-width: 780px) min(89vw, 380px), min(43vw, 584px)"
-              loading="eager"
-              placeholder="blur"
             />
           </div>
           <figcaption>

@@ -16,8 +16,8 @@ for (const file of [
   "tsconfig.json",
   "postcss.config.mjs",
   "app",
-  "public/boardroom.png",
-  "public/swetark-team.png",
+  "public/boardroom.webp",
+  "public/swetark-team.webp",
   "public/sphere-rise.svg",
 ]) {
   cpSync(resolve(file), join(dir, file), {

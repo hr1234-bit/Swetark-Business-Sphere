@@ -6,113 +6,134 @@ const browser = await launch({
   channel: process.env.CHANNEL || "msedge",
   headless: true,
 });
+const sections = ["Home", "About Us", "Vision", "CEO Message", "Contact Us"];
 try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
     hasTouch: true,
   });
   const errors = [];
+  const images = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
   });
+  page.on("request", (r) => {
+    if (r.resourceType() === "image") images.push(r.url());
+  });
   page.setDefaultTimeout(5000);
-  const section = page.locator("[data-section]:not([inert])");
-  async function expectSection(name) {
-    await page.locator('[data-section="' + name + '"]:not([inert])').waitFor();
-    await page.locator("[data-section][inert]").waitFor({ state: "detached" });
-    assert.equal(await section.getAttribute("data-section"), name);
-    assert.equal(await page.locator("header").count(), 1);
-    assert.equal(await page.evaluate(() => window.scrollY), 0);
-    assert(await section.evaluate((el) => el.scrollWidth <= el.clientWidth));
-    if (name !== "Home") {
-      assert.equal(decodeURIComponent(new URL(page.url()).hash.slice(1)), name);
-      assert.equal(
-        await page.locator("header [aria-current]").textContent(),
-        name,
-      );
-    }
+  // The section fills the view under the header once scrolling has stopped.
+  async function expectSection(name, aligned = true) {
+    await page.waitForFunction(
+      ([name, aligned]) => {
+        const top = document.getElementById(name).getBoundingClientRect().top;
+        const head = document.querySelector("header").offsetHeight;
+        const named = decodeURIComponent(location.hash.slice(1)) || "Home";
+        const marked = document.querySelector("header nav [aria-current]");
+        return (
+          (!aligned || Math.abs(top - head) <= 2) &&
+          named === name &&
+          (name === "Home" ? !marked : marked?.textContent === name)
+        );
+      },
+      [name, aligned],
+    );
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
   }
+  const nav = (name) =>
+    page.locator("header").getByRole("link", { name, exact: true }).click();
+
   await page.goto(base);
   await page.getByRole("button", { name: "Skip intro" }).click();
   await expectSection("Home");
-  await page.mouse.move(580, 380);
-  await page.mouse.wheel(0, 5);
-  await page
-    .locator('[data-section="About Us"]')
-    .waitFor({ state: "attached" });
-  assert(
-    await page
-      .locator("[data-section]")
-      .evaluateAll(
-        (nodes) =>
-          nodes.length === 2 && nodes.every((el) => el.getAnimations().length),
-      ),
+  await page.waitForFunction(() =>
+    [...document.images].every((i) => i.complete && i.naturalWidth),
   );
-  for (let i = 0; i < 16; i++) {
-    await page.mouse.wheel(0, 24 - i);
-    await page.waitForTimeout(35);
-  }
-  await expectSection("About Us");
-  await page.waitForTimeout(200);
-  await page.mouse.wheel(0, 8);
-  await expectSection("Vision");
-  await page.keyboard.press("PageDown");
+  const loaded = images.length;
+  const logs = await page.evaluate(() => {
+    window.missing = 0;
+    const check = () => {
+      for (const i of document.images)
+        if (!i.complete || !i.naturalWidth) window.missing++;
+      requestAnimationFrame(check);
+    };
+    check();
+    return document.images.length;
+  });
+  assert(logs >= 4);
+
+  // The wheel moves the page by what was asked, with no jump to a section.
+  await page.mouse.move(580, 380);
+  await page.mouse.wheel(0, 150);
+  await page.waitForFunction(() => Math.abs(scrollY - 150) <= 2);
+  await page.waitForTimeout(400);
+  assert(Math.abs((await page.evaluate(() => scrollY)) - 150) <= 2);
+  await page.mouse.wheel(0, 420);
+  await expectSection("About Us", false);
+
+  await nav("CEO Message");
   await expectSection("CEO Message");
-  await page.mouse.wheel(0, -15);
-  await expectSection("Vision");
-  await page.getByRole("link", { name: "Contact Us", exact: true }).click();
+  await nav("Contact Us");
   await expectSection("Contact Us");
   await page.goBack();
-  await expectSection("Vision");
-  await page.keyboard.press("Home");
-  await expectSection("Home");
-  console.log(
-    "Wheel, momentum, animation, keyboard, direct navigation and history passed",
-  );
-  await page.setViewportSize({ width: 390, height: 844 });
-  const touch = await page.context().newCDPSession(page);
-  async function swipe(from, to) {
-    for (let step = 0; step <= 6; step++) {
-      await touch.send("Input.dispatchTouchEvent", {
-        type: step ? "touchMove" : "touchStart",
-        touchPoints: [{ x: 175, y: from + ((to - from) * step) / 6 }],
-      });
-    }
-    await touch.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
-  }
-  for (const name of ["About Us", "Vision", "CEO Message", "Contact Us"]) {
-    await swipe(510, 392);
-    await expectSection(name);
-  }
-  await section.locator("summary").click();
-  await section.locator("form").waitFor();
-  await section.evaluate((el) => (el.scrollTop = el.scrollHeight));
-  await page.mouse.move(185, 295);
-  await page.mouse.wheel(0, -60);
-  await page.waitForTimeout(300);
-  await expectSection("Contact Us");
-  await section.evaluate((el) => (el.scrollTop = 0));
-  await swipe(360, 510);
   await expectSection("CEO Message");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.keyboard.press("Home");
+  await page.getByRole("link", { name: "Back to home", exact: true }).click();
   await expectSection("Home");
-  await page.setViewportSize({ width: 320, height: 568 });
-  await swipe(320, 240);
-  await expectSection("About Us");
-  assert(await section.evaluate((el) => el.scrollHeight > el.clientHeight));
-  await swipe(360, 250);
-  await page.waitForTimeout(250);
-  await expectSection("About Us");
-  assert(await section.evaluate((el) => el.scrollTop > 0));
+  await page.keyboard.press("PageDown");
+  await page.waitForFunction(() => scrollY > 300);
+  await page.keyboard.press("End");
+  await expectSection("Contact Us", false);
+  await page.keyboard.press("Home");
+  await page.waitForFunction(() => scrollY === 0);
+  assert.equal(images.length, loaded, "no photo is requested after arrival");
+  assert.equal(await page.evaluate(() => window.missing), 0);
+
+  // Arriving from another page, and opening a shared link directly.
+  await page.goto(base + "#Login");
+  await page.locator('input[name="loginId"]').waitFor();
+  await page.evaluate(() => (location.hash = "#Vision"));
+  await expectSection("Vision");
+  for (const name of sections) {
+    const direct = await browser.newPage({
+      viewport: { width: 1280, height: 720 },
+    });
+    await direct.goto(base + "#" + encodeURIComponent(name));
+    await direct.waitForTimeout(900);
+    assert.equal(
+      await direct.evaluate(
+        (n) =>
+          Math.abs(
+            document.getElementById(n).getBoundingClientRect().top -
+              document.querySelector("header").offsetHeight,
+          ) <= 2,
+        name,
+      ),
+      true,
+      name + " opens directly",
+    );
+    await direct.close();
+  }
+  console.log("Photos, wheel, links, history and keyboard passed");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const name of sections) {
+      await page.evaluate((n) => (location.hash = encodeURIComponent(n)), name);
+      await expectSection(name);
+    }
+  }
+  await page.locator("main form textarea").fill("A question");
   assert.deepEqual(errors, []);
-  console.log(
-    "Touch, reverse swipe, form access, small screens and reduced motion passed",
-  );
+  console.log("Small screens, reduced motion and the question form passed");
 } finally {
   await browser.close();
 }

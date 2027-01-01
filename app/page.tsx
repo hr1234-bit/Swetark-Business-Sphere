@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Application from "./application";
 import HomeSections from "./home-sections";
-import boardroom from "../public/boardroom.png";
+import boardroom from "../public/boardroom.webp";
 import s from "./home.module.css";
 import cover from "./cover.module.css";
 
@@ -20,7 +20,8 @@ export default function Page() {
                 sizes="100vw"
                 loading="eager"
                 fetchPriority="high"
-                placeholder="blur"
+                unoptimized
+                decoding="sync"
                 draggable={false}
               />
             </div>

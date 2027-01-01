@@ -9,10 +9,12 @@ import s from "./home-sections.module.css";
 
 const sections = ["Home", ...companyPages];
 
-function atEdge(panel: HTMLElement, direction: number) {
-  return direction > 0
-    ? panel.scrollHeight - panel.clientHeight - panel.scrollTop <= 2
-    : panel.scrollTop <= 1;
+function hashSection() {
+  let name = location.hash.slice(1);
+  try {
+    name = decodeURIComponent(name);
+  } catch {}
+  return name === "" || name === "top" ? "Home" : name;
 }
 
 export default function HomeSections({
@@ -21,196 +23,87 @@ export default function HomeSections({
   children: React.ReactNode;
 }) {
   const { page } = useStore();
-  const index = sections.indexOf(page);
-  const panel = useRef<HTMLDivElement>(null);
-  const [slide, setSlide] = useState({ current: index, previous: -1 });
-  const wheel = useRef({
-    last: 0,
-    distance: 0,
-    consumed: false,
-    reading: false,
-  });
-  if (slide.current !== index) {
-    setSlide({ current: index, previous: slide.current });
-  }
-  const moving = slide.previous !== -1;
-  const forward = slide.previous < index;
+  const stage = useRef<HTMLElement>(null);
+  const arrived = useRef(false);
+  const [index, setIndex] = useState(Math.max(0, sections.indexOf(page)));
+  const current = sections[index];
+
+  // The browser scrolls to section links itself. Help it only on arrival from
+  // another page, or when an older link uses a different name.
+  useEffect(() => {
+    const named = document.getElementById(hashSection());
+    if (!named || !arrived.current)
+      (named ?? document.getElementById(page))?.scrollIntoView({
+        behavior: "instant",
+      });
+    arrived.current = true;
+  }, [page]);
 
   useEffect(() => {
-    const node = panel.current!;
-    const screen = node.closest<HTMLElement>("#top")!;
-    const busy = () =>
-      document.querySelector("dialog[open]") ||
-      screen.querySelector('header [aria-expanded="true"]');
-    function change(target: number) {
-      if (sections[target] && target !== index) {
-        window.location.hash = encodeURIComponent(sections[target]);
-      }
+    let frame = 0;
+    let timer = 0;
+    // Name the section in view, then put it in the address once scrolling stops.
+    function measure() {
+      frame = 0;
+      if (!stage.current) return;
+      const panels = [
+        ...stage.current.querySelectorAll<HTMLElement>("[data-section]"),
+      ];
+      const middle = window.innerHeight / 2;
+      const seen = Math.max(
+        0,
+        panels.findLastIndex((el) => el.getBoundingClientRect().top <= middle),
+      );
+      setIndex(seen);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const named = hashSection();
+        if (sections.includes(named) && named !== sections[seen])
+          history.replaceState(
+            history.state,
+            "",
+            "#" + encodeURIComponent(sections[seen]),
+          );
+      }, 180);
     }
-
-    function onWheel(event: WheelEvent) {
-      if (
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        busy() ||
-        Math.abs(event.deltaY) <= Math.abs(event.deltaX) ||
-        (event.target instanceof Element &&
-          event.target.closest("textarea,select"))
-      )
-        return;
-      const gesture = wheel.current;
-      const direction = Math.sign(event.deltaY);
-      // A trackpad can send a long tail of events after the finger lifts.
-      if (
-        event.timeStamp - gesture.last > 160 ||
-        direction * gesture.distance < 0
-      ) {
-        gesture.consumed = false;
-        gesture.reading = false;
-        gesture.distance = 0;
-      }
-      gesture.last = event.timeStamp;
-      gesture.distance += event.deltaY * (event.deltaMode === 0 ? 1 : 16);
-      if (gesture.consumed || node.getAnimations().length) {
-        event.preventDefault();
-        gesture.consumed = true;
-        return;
-      }
-      if (!atEdge(node, direction)) {
-        // Finish reading long content before a new gesture leaves the section.
-        gesture.reading = true;
-        if (!node.contains(event.target as Node)) {
-          event.preventDefault();
-          node.scrollBy(0, event.deltaY * (event.deltaMode === 0 ? 1 : 16));
-        }
-        return;
-      }
-      event.preventDefault();
-      if (gesture.reading || Math.abs(gesture.distance) < 2) return;
-      gesture.consumed = true;
-      change(index + direction);
+    function queue() {
+      frame ||= requestAnimationFrame(measure);
     }
-
-    let start:
-      { x: number; y: number; top: boolean; bottom: boolean } | undefined;
-    function touchStart(event: TouchEvent) {
-      start = undefined;
-      if (
-        busy() ||
-        event.touches.length !== 1 ||
-        (event.target instanceof Element &&
-          event.target.closest("input,textarea,select"))
-      )
-        return;
-      const touch = event.touches[0];
-      start = {
-        x: touch.clientX,
-        y: touch.clientY,
-        top: atEdge(node, -1),
-        bottom: atEdge(node, 1),
-      };
+    // Glide to links only after the first click or key, so that the browser's
+    // jump to a shared link is not still moving while the page loads.
+    function glide() {
+      stage.current?.setAttribute("data-glide", "");
     }
-    function touchEnd(event: TouchEvent) {
-      if (
-        !start ||
-        event.touches.length ||
-        busy() ||
-        node.getAnimations().length
-      )
-        return;
-      const touch = event.changedTouches[0];
-      const dy = start.y - touch.clientY;
-      if (
-        Math.abs(dy) > Math.max(32, Math.abs(start.x - touch.clientX) * 1.3) &&
-        (dy > 0 ? start.bottom : start.top)
-      )
-        change(index + Math.sign(dy));
-      start = undefined;
-    }
-    function key(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        busy() ||
-        (event.target instanceof Element &&
-          event.target.closest(
-            "input,textarea,select,summary,button,[contenteditable]",
-          ))
-      )
-        return;
-      const delta =
-        event.key === " "
-          ? event.shiftKey
-            ? -1
-            : 1
-          : ["PageDown", "ArrowDown"].includes(event.key)
-            ? 1
-            : ["PageUp", "ArrowUp"].includes(event.key)
-              ? -1
-              : 0;
-      if (!delta && !["Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      if (event.repeat || node.getAnimations().length) return;
-      if (!delta) {
-        change(event.key === "Home" ? 0 : sections.length - 1);
-      } else if (atEdge(node, delta)) {
-        change(index + delta);
-      } else {
-        node.scrollBy(
-          0,
-          delta *
-            (event.key.startsWith("Arrow") ? 60 : node.clientHeight * 0.85),
-        );
-      }
-    }
-    screen.addEventListener("wheel", onWheel, { passive: false });
-    node.addEventListener("touchstart", touchStart, { passive: true });
-    node.addEventListener("touchend", touchEnd);
-    window.addEventListener("keydown", key);
+    window.addEventListener("pointerdown", glide);
+    window.addEventListener("keydown", glide);
+    queue();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
     return () => {
-      screen.removeEventListener("wheel", onWheel);
-      node.removeEventListener("touchstart", touchStart);
-      node.removeEventListener("touchend", touchEnd);
-      window.removeEventListener("keydown", key);
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", glide);
+      window.removeEventListener("keydown", glide);
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
     };
-  }, [index]);
+  }, []);
 
   return (
     <>
-      <Header current={page} />
-      <main className={s.stage} aria-label="Swetark BusinessSphere">
-        {sections.map((name, position) => {
-          const active = position === index;
-          if (!active && position !== slide.previous) return null;
-          const animation = !moving
-            ? ""
-            : active
-              ? forward
-                ? s.rise
-                : s.reveal
-              : forward
-                ? s.recede
-                : s.drop;
-          return (
-            <div
-              key={name}
-              ref={active ? panel : null}
-              className={[s.panel, animation].join(" ")}
-              data-section={name}
-              inert={!active}
-              onAnimationEnd={(event) => {
-                if (active && event.target === event.currentTarget)
-                  setSlide({ current: index, previous: -1 });
-              }}
-            >
-              {position === 0 ? children : <Company page={name} />}
-            </div>
-          );
-        })}
-        <div className={s.rail} data-dark={index === 0 || page === "Vision"}>
+      <Header current={current} />
+      <main ref={stage} className={s.stage} aria-label="Swetark BusinessSphere">
+        {/* Every section stays on the page, so its photo is ready on arrival. */}
+        {sections.map((name) => (
+          <div key={name} id={name} className={s.panel} data-section={name}>
+            {name === "Home" ? children : <Company page={name} />}
+          </div>
+        ))}
+        <div
+          className={s.rail}
+          data-home={index === 0}
+          data-dark={index === 0 || current === "Vision"}
+        >
           {index === 0 ? (
             <span className={s.hint}>
               Scroll <ArrowDown size={15} />
@@ -227,7 +120,7 @@ export default function HomeSections({
           </span>
         </div>
         <span className="sr-only" aria-live="polite" aria-atomic="true">
-          {page}, {index + 1} of {sections.length}
+          {current}, {index + 1} of {sections.length}
         </span>
       </main>
     </>
