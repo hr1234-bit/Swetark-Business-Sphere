@@ -57,6 +57,35 @@ try {
     await page.locator('input[name="loginId"]').waitFor();
     await page.close();
   }
+  // At every width, the logo, both buttons and the menu keep clear of each other.
+  const page = await browser.newPage();
+  await page.addInitScript(() =>
+    localStorage.setItem("sphere-tours", '["all"]'),
+  );
+  await page.goto(base + "#Explore");
+  await page
+    .locator("header")
+    .getByRole("link", { name: "Create account" })
+    .waitFor();
+  for (let width = 320; width <= 1300; width += 10) {
+    await page.setViewportSize({ width, height: 800 });
+    const clear = await page.evaluate(() => {
+      const wrap = document.querySelector("header > div");
+      const boxes = [
+        wrap.querySelector(":scope > a > span"),
+        ...wrap.querySelectorAll(":scope > nav > *, :scope > div > *"),
+      ]
+        .filter((el) => el.checkVisibility())
+        .map((el) => el.getBoundingClientRect())
+        .filter((box) => box.width);
+      return (
+        boxes.length >= 4 &&
+        boxes.every((box, i) => !i || box.left >= boxes[i - 1].right + 2) &&
+        boxes.every((box) => box.top >= 8 && box.height <= 54)
+      );
+    });
+    assert(clear, "Header items collide at " + width);
+  }
   console.log("Phone header, tap areas, fields and page width passed");
 } finally {
   await browser.close();

@@ -834,7 +834,7 @@
     min-height: 44px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .header .black,
   .header .signIn {
     font-size: 13px;
