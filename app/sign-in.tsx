@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, UserPlus } from "lucide-react";
 import { useStore, Link } from "./ui";
 import { briefFor } from "./briefs";
 import { emailError, emailPattern } from "./email";
-import { recoveryRequest } from "./session";
+import { ConfirmEmail, recoveryRequest } from "./session";
 import ResetByEmail from "./reset";
 import team from "../public/swetark-team.png";
 import s from "./sign-in.module.css";
@@ -19,6 +19,7 @@ export default function SignIn() {
       verifiedEmail,
       linkError,
       resetProof,
+      confirmed,
       emailReset,
       reset,
     },
@@ -54,6 +55,7 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [waiting, setWaiting] = useState<ConfirmEmail>();
   const restricted =
     session &&
     (!!brief || registration
@@ -186,8 +188,11 @@ export default function SignIn() {
           </p>
           <form
             className={s.form}
-            key={(creating ? "create" : "login") + verifiedEmail}
-            onInput={() => setError("")}
+            key={(creating ? "create" : "login") + verifiedEmail + confirmed}
+            onInput={() => {
+              setError("");
+              setWaiting(undefined);
+            }}
             onSubmit={async (e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
@@ -231,6 +236,7 @@ export default function SignIn() {
                 }
               }
               setBusy(true);
+              setWaiting(undefined);
               try {
                 if (recovery) {
                   const result = await recoveryRequest({
@@ -265,6 +271,7 @@ export default function SignIn() {
                 )
                   go("Dashboard");
               } catch (err) {
+                if (err instanceof ConfirmEmail) return setWaiting(err);
                 setError(
                   err instanceof TypeError
                     ? "Unable to reach the server. Try again."
@@ -317,6 +324,7 @@ export default function SignIn() {
                   type={byId ? "text" : "email"}
                   enterKeyHint="next"
                   name="loginId"
+                  defaultValue={recovery ? "" : confirmed}
                   autoComplete="username"
                   required
                   autoCapitalize="none"
@@ -346,6 +354,32 @@ export default function SignIn() {
                 Check your inbox at <strong>{sentTo}</strong>. Open the
                 verification link, then choose your password in the tab that
                 opens. Check your spam folder if the email is missing.
+              </p>
+            )}
+            {!creating && !recovery && confirmed && !waiting && !error && (
+              <p className={s.sent} role="status">
+                Email confirmed for <strong>{confirmed}</strong>. Sign in with
+                your password.
+              </p>
+            )}
+            {waiting && (
+              <p
+                className={waiting.sent === "failed" ? s.error : s.sent}
+                role={waiting.sent === "failed" ? "alert" : "status"}
+              >
+                {waiting.sent === "failed" ? (
+                  "We couldn't send your confirmation email. Try again in a few minutes."
+                ) : (
+                  <>
+                    <strong>Confirm your email to continue.</strong>{" "}
+                    {waiting.sent === "sent"
+                      ? "We sent a link to "
+                      : "We recently sent a link to "}
+                    <strong>{waiting.email}</strong>. Open it, then sign in
+                    here. Check your spam folder too. To get a new link, wait a
+                    minute and click Sign in again.
+                  </>
+                )}
               </p>
             )}
             {sendLink && linkError && (

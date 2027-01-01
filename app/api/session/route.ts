@@ -5,6 +5,8 @@ import { seed } from "../../model";
 import {
   clientLogins,
   loginsFor,
+  unconfirmed,
+  profileOf,
   adminByEmail,
   adminLogin,
   emailTaken,
@@ -158,7 +160,12 @@ async function current(req: NextRequest, state: State) {
       superAdmin: record.superAdmin,
       expires: Date.parse(entry.expires_at),
     };
-    if (s.expires > Date.now() && valid(state, s)) return s;
+    if (
+      s.expires > Date.now() &&
+      valid(state, s) &&
+      !unconfirmed(state, s.loginId)
+    )
+      return s;
     return;
   }
   const id = token(req),
@@ -193,6 +200,15 @@ function view(state: State, s?: Session) {
     staff,
     clients: s.account === "Admin" ? clientLogins(state) : undefined,
     temporary: !!user?.temporary,
+    profile: profileOf(state, s),
+    // Lets the Team page show who has not opened their email link yet.
+    unconfirmed:
+      hosted && s.account === "Client" && !member
+        ? db.rows
+            .filter((r) => r.kind === "Member" && r.Login)
+            .filter((r) => unconfirmed(state, r.Login))
+            .map((r) => r.id)
+        : undefined,
     resetEmail:
       hosted && s.account === "Client"
         ? (clientLogins(state).find((c) => c.id === s.loginId)?.email ?? "")
@@ -309,6 +325,38 @@ function issue(state: State) {
   } while (lookup(state, id));
   return id;
 }
+// The link works once, so retry if another change was saved at the same moment.
+async function confirmMember(email: string) {
+  for (let attempt = 1; ; attempt++) {
+    const state = await load();
+    const teams = loginsFor(state, email).filter(
+      (id) => state.users[id]?.member,
+    );
+    const ids = teams.filter((id) => unconfirmed(state, id));
+    if (!ids.length) return teams.length > 0;
+    for (const loginId of ids) {
+      state.users[loginId].confirmed = email;
+      const identity = {
+        loginId,
+        account: "Client" as const,
+        superAdmin: false,
+      };
+      log(
+        state,
+        identity,
+        "Team email confirmed",
+        organisation(state, identity),
+        state.users[loginId].member || "",
+      );
+    }
+    try {
+      await persist(state);
+      return true;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
+}
 async function revoke(id: string) {
   if (hosted) return gateway("revoke", { loginId: id });
   for (const [k, v] of sessions) if (v.loginId === id) sessions.delete(k);
@@ -364,7 +412,8 @@ export async function POST(req: NextRequest) {
   }
   if (body?.action === "verifyEmail") {
     const reset = hosted && body.purpose === "reset";
-    if (!reset && signupMode() !== "verified") return reply(null, 403);
+    if (!reset && !hosted && signupMode() !== "verified")
+      return reply(null, 403);
     if (
       typeof body.tokenHash !== "string" ||
       !/^[a-zA-Z0-9_-]{32,128}$/.test(body.tokenHash)
@@ -374,6 +423,10 @@ export async function POST(req: NextRequest) {
     try {
       const email = await redeemLink(body.tokenHash);
       if (!email) return reply(null, 401);
+      if (!reset) {
+        if (await confirmMember(email)) return reply({ email, member: true });
+        if (signupMode() !== "verified") return reply(null, 403);
+      }
       return setProof(
         req,
         reply({
@@ -421,6 +474,7 @@ export async function POST(req: NextRequest) {
       account,
       hash,
       email: state.users[id]?.member ? undefined : email,
+      confirmed: state.users[id]?.member ? email : undefined,
       recovery: undefined,
       temporary: undefined,
     };
@@ -590,6 +644,22 @@ export async function POST(req: NextRequest) {
     return reply(null, 401);
   // One sign-in form serves everyone. The credentials decide which dashboard opens.
   attempts.delete(key);
+  const waiting = hosted ? unconfirmed(state, loginId) : "";
+  if (waiting) {
+    // The password is right, but nobody has proved they own this mailbox yet.
+    let sent: "sent" | "recent" | "failed" = "recent";
+    if (
+      !(await limited("confirm:" + waiting.toLowerCase(), 2)) &&
+      !(await limited("verify", 30))
+    )
+      try {
+        const result = await sendLink(waiting);
+        sent = result.ok ? "sent" : result.status === 429 ? "recent" : "failed";
+      } catch {
+        sent = "failed";
+      }
+    return reply({ confirm: waiting, sent }, 403);
+  }
   if (hosted && email && !state.users[loginId]?.email) {
     // Fix the first owner's login email, so a later profile edit cannot move it.
     try {

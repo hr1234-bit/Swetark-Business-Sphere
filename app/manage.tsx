@@ -96,7 +96,7 @@ function Manager({
   options?: Options;
   global?: boolean;
 }) {
-  const { save, list, id } = useStore();
+  const { save, list, id, access } = useStore();
   const noun = nouns[kind] || kind.toLowerCase();
   const selected =
     kind === "Chair" && id ? list(kind).find((c) => c.id === id) : undefined;
@@ -166,6 +166,12 @@ function Manager({
                   ))}
               </>
             )}
+            {access.session?.unconfirmed?.includes(r.id) && (
+              <p>
+                <span className="pill">Email not confirmed</span> They must open
+                the link sent at sign-in before they can use the workspace.
+              </p>
+            )}
             {kind === "Member" && r.status === "Active" && (
               <>
                 <IssueAccess member={r.id} existing={!!r.Login} />
@@ -222,8 +228,9 @@ export default function Manage() {
         <>
           <p>
             Issue a login to each active team member. They sign in with their
-            email. Team leads can also manage the organisation profile and team.
-            Suspend a member to block their access.
+            email and confirm it with a link the first time. Team leads can also
+            manage the organisation profile and team. Suspend a member to block
+            their access.
           </p>
           <Manager
             kind="Member"

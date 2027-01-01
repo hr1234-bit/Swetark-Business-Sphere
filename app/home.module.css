@@ -161,7 +161,7 @@
   white-space: nowrap;
   cursor: not-allowed;
 }
-.actions button,
+.actions > button,
 .mobileOnly {
   display: none;
 }
@@ -599,7 +599,7 @@
   .desktop {
     display: none;
   }
-  .actions button {
+  .actions > button {
     display: grid;
     place-items: center;
     min-width: 44px;

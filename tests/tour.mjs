@@ -109,7 +109,10 @@ try {
         );
       else
         assert(
-          titles.length === 1 || titles.at(-1) === "What happens next",
+          titles.length === 1 ||
+            ["What happens next", "You are ready to start"].includes(
+              titles.at(-1),
+            ),
           at + " has no target",
         );
       if (shots)
@@ -122,8 +125,17 @@ try {
     }
     assert.equal(titles.length, expected, label + ": " + titles.join(" | "));
   }
+  let n = 1;
   const again = async (p) => {
-    await p.getByRole("button", { name: "Take the tour" }).first().click();
+    // Only the profile menu offers the tour.
+    assert.equal(await p.locator("[data-tour=start]").count(), 0);
+    await p.locator("[data-tour=profile]").click();
+    const panel = p.locator("#profile-panel");
+    const box = await panel.boundingBox();
+    assert(box.x >= 0 && box.x + box.width <= p.viewportSize().width);
+    if (shots)
+      await p.screenshot({ path: join(shots, "profile-" + n++ + ".png") });
+    await panel.getByRole("button", { name: "Take the tour" }).click();
     await tour(p).waitFor();
   };
   const never = async (p) => {
@@ -176,7 +188,11 @@ try {
     await p.reload();
     await p.waitForTimeout(4200);
     await never(p);
-    await again(p);
+    assert.equal(await p.locator("[data-tour=start]").count(), 0);
+    assert.equal(await p.locator("[data-tour=profile]").count(), 0);
+    await p.evaluate(() => localStorage.removeItem("sphere-tours"));
+    await p.reload();
+    await tour(p).waitFor();
     await p.keyboard.press("ArrowRight");
     await tour(p).getByText("Step 2 of 6").waitFor();
     await p.keyboard.press("Escape");
@@ -196,6 +212,8 @@ try {
       .click();
     await take(p, size + "-setup", 4);
     await press(p, "Finish");
+    await again(p);
+    await press(p, "Skip tour");
     await setup(p, "Tour " + size);
     await take(p, size + "-client", 9);
     await press(p, "Create a requirement");

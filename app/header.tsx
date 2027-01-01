@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useStore } from "./ui";
 import { Wordmark } from "./wordmark";
+import { ProfileMenu } from "./profile";
 import { publicOnly, accountOrigin, publicSignup } from "./site-mode";
 import s from "./home.module.css";
 
@@ -250,6 +251,7 @@ export function Header({
               Create account <ArrowUpRight size={17} />
             </a>
           )}
+          <ProfileMenu />
           <button
             ref={toggle}
             data-tour="menu"

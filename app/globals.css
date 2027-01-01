@@ -503,10 +503,6 @@ body > [role="alert"] {
   .blocky {
     padding: 6px 0 32px;
   }
-  .workspace header .roleLabel {
-    font-size: 12px;
-    padding: 8px;
-  }
   .workspace header,
   .workspace header .row {
     gap: 6px;
@@ -835,10 +831,6 @@ aside section {
 }
 
 /* Keep the main action distinct from navigation, filters and repeat actions. */
-.workspace .roleLabel {
-  color: #555;
-  font-weight: 500;
-}
 .workspace header a[aria-label] {
   padding: 9px;
   border-radius: 50%;
@@ -937,9 +929,6 @@ a.record:hover h3 {
     margin-left: 0;
     margin-top: 8px;
   }
-  .workspace .roleLabel {
-    font-size: 12px;
-  }
 }
 
 .fields > h4 {
@@ -1008,12 +997,6 @@ a.record:hover h3 {
 }
 .workspace form label + button {
   margin-top: 10px;
-}
-@media (max-width: 420px) {
-  .workspace header .roleLabel {
-    padding: 2px;
-    font-size: 11px;
-  }
 }
 
 /* Account and workspace controls */

@@ -2,14 +2,8 @@
 import { Notifications, updates } from "./notifications";
 import { Priorities, queueId } from "./priorities";
 import { useState, useEffect, useMemo } from "react";
-import {
-  Tour,
-  TourButton,
-  tourPage,
-  useFirstTour,
-  type TourName,
-} from "./tour";
-import tourStyle from "./tour.module.css";
+import { Tour, tourPage, useFirstTour, type TourName } from "./tour";
+import { ProfileMenu } from "./profile";
 import {
   LayoutDashboard,
   Building2,
@@ -454,10 +448,7 @@ export default function Application({
                     </span>
                   )}
                 </a>
-                <TourButton className={tourStyle.compact} />
-                <span className="roleLabel">
-                  {session?.superAdmin ? "Super admin" : session?.account}
-                </span>
+                <ProfileMenu />
                 <button className="signOut" onClick={signOut}>
                   <LogOut size={16} />
                   Sign out

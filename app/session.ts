@@ -44,11 +44,22 @@ type Grant = {
     email: string;
     active: boolean;
   }[];
+  profile: { name: string; role: string; company: string; email: string };
+  unconfirmed?: string[];
   temporary?: boolean;
   resetEmail?: string;
   expires: number;
   nav: string[][];
 };
+// Right password, but the team member has not opened their email link yet.
+export class ConfirmEmail extends Error {
+  constructor(
+    public email: string,
+    public sent: "sent" | "recent" | "failed",
+  ) {
+    super("Confirm your email to sign in.");
+  }
+}
 const endpoint = "/api/session";
 const channel = "businesssphere-access";
 const offline = "Unable to reach the server. Check your connection and reload.";
@@ -62,6 +73,7 @@ export function useSession() {
   >("loading");
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [linkError, setLinkError] = useState("");
+  const [confirmed, setConfirmed] = useState("");
   // Clients reset by email on the hosted server. Local test servers use codes.
   const [emailReset, setEmailReset] = useState<boolean>();
   const [reset, setReset] = useState<{
@@ -137,6 +149,13 @@ export function useSession() {
           });
           const info = result.ok ? await result.json() : null;
           if (version !== signupRequest.current) return;
+          if (info?.member) {
+            // A team member confirmed their mailbox. They can sign in now.
+            setConfirmed(info.email);
+            signupRequest.current = 0;
+            location.hash = "Login";
+            return;
+          }
           if (result.status === 403) return setMode("closed");
           if (result.ok) setVerifiedEmail(info.email);
           else
@@ -265,6 +284,10 @@ export function useSession() {
       body: JSON.stringify(credentials),
     });
     if (!response.ok) {
+      if (response.status === 403 && !("action" in credentials)) {
+        const wait = await response.json().catch(() => null);
+        if (wait?.confirm) throw new ConfirmEmail(wait.confirm, wait.sent);
+      }
       if (response.status === 429)
         throw Error("Too many attempts. Try again in a minute.");
       if ("action" in credentials && response.status === 401) {
@@ -356,6 +379,7 @@ export function useSession() {
     verifiedEmail,
     linkError,
     resetProof,
+    confirmed,
     emailReset,
     reset,
     setReset,

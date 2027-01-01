@@ -133,7 +133,7 @@ try {
     assert.equal(
       await p
         .locator(
-          "main a, main button:not([data-tour=start]), main [tabindex], main input, main select, main summary, main nav, footer",
+          "main a, main button, main [tabindex], main input, main select, main summary, main nav, footer",
         )
         .count(),
       0,

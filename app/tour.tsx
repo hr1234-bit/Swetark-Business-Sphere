@@ -22,7 +22,7 @@ export const tourPage = {
   admin: "Dashboard",
 } as const;
 
-const again = "[data-tour=start]";
+const again = "[data-tour=profile]";
 const tours: Record<TourName, Step[]> = {
   visitor: [
     {
@@ -50,8 +50,7 @@ const tours: Record<TourName, Step[]> = {
     },
     {
       title: "You are ready to start",
-      text: "Click this button whenever you want to see the tour again.",
-      target: again,
+      text: "Create your account now, or close this window and look around first.",
     },
   ],
   setup: [
@@ -71,7 +70,7 @@ const tours: Record<TourName, Step[]> = {
     },
     {
       title: "Start with your profile",
-      text: "Fill in the fields marked with a star. Click Take the tour above if you want to see this again.",
+      text: "Fill in the fields marked with a star. To see this tour again, open your profile at the top right.",
       target: "[data-tour=form]",
     },
   ],
@@ -117,7 +116,7 @@ const tours: Record<TourName, Step[]> = {
     },
     {
       title: "That is the tour",
-      text: "Click this button whenever you want to see it again. A good first step is to create a requirement.",
+      text: "This is your profile. Open it to see your role or take this tour again. A good first step is to create a requirement.",
       target: again,
     },
   ],
@@ -163,7 +162,7 @@ const tours: Record<TourName, Step[]> = {
     },
     {
       title: "That is the tour",
-      text: "Click this button whenever you want to see it again.",
+      text: "This is your profile. Open it whenever you want to take this tour again.",
       target: again,
     },
   ],
@@ -188,13 +187,13 @@ function remember(key: string) {
   } catch {}
 }
 
-export function TourButton({ className }: { className?: string }) {
+export function TourButton() {
   const { startTour } = useStore();
   return (
     <button
       type="button"
       data-tour="start"
-      className={[s.start, className].join(" ")}
+      className={s.start}
       onClick={startTour}
     >
       <Route size={17} aria-hidden="true" />

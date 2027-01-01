@@ -93,19 +93,6 @@
 .start {
   white-space: nowrap;
 }
-@media (max-width: 780px) {
-  .compact {
-    width: 44px;
-    padding: 0;
-  }
-  .compact span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .light,
   .bar span {

@@ -42,6 +42,7 @@ export type Credential = {
   org?: string;
   member?: string;
   recovery?: string;
+  confirmed?: string; // The address a team member proved with an email link.
   temporary?: boolean; // Set by an admin reset until the client changes it.
   disabled?: boolean;
 };
@@ -125,6 +126,40 @@ export function valid(state: State, s: Identity) {
           r.status === "Active",
       ))
   );
+}
+// Team logins stay closed until the member opens a link sent to their saved
+// email. Changing that email asks for a new confirmation.
+export function unconfirmed(state: State, id: string) {
+  const user = state.users[id];
+  if (!user?.member || user.account !== "Client") return "";
+  const email =
+    state.db.rows.find((r) => r.kind === "Member" && r.id === user.member)
+      ?.Email || "";
+  return user.confirmed?.toLowerCase() === email.toLowerCase() ? "" : email;
+}
+export function profileOf(state: State, s: Identity) {
+  const user = state.users[s.loginId];
+  const login = clientLogins(state).find((c) => c.id === s.loginId);
+  if (s.account === "Admin")
+    return {
+      name: "Swetark admin",
+      role: s.superAdmin ? "Super administrator" : "Administrator",
+      company: "Swetark",
+      email: user?.email || "",
+    };
+  const org = state.db.rows.find(
+    (r) => r.kind === "Organisation" && r.id === login?.org,
+  );
+  const member = state.db.rows.find(
+    (r) => r.kind === "Member" && r.id === user?.member,
+  );
+  const email = login?.email || "";
+  return {
+    name: member?.name || org?.Contact || email || s.loginId,
+    role: member ? member.Role : "Owner",
+    company: org?.name || "Not registered yet",
+    email,
+  };
 }
 // Client logins an admin may help. Never includes admin accounts or secrets.
 export function clientLogins(state: State) {

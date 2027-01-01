@@ -324,13 +324,57 @@ try {
   };
   const team = await invite("Ravi", "ravi@example.test");
   assert.equal(team.body.issued.email, "ravi@example.test");
+  // The password alone is not enough. A link proves the mailbox first.
+  const member = await (await browser.newContext()).newPage();
+  member.setDefaultTimeout(9000);
+  const signIn = async (password) => {
+    await member.goto(base + "/#Login");
+    await member.locator("#workspace-id").fill("ravi@example.test");
+    await member.locator("#workspace-password").fill(password);
+    await member.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  const unsent = mail();
+  const asMember = { loginId: "ravi@example.test" };
+  assert.equal(
+    await enter(visitor, { ...asMember, password: "Wrong password 1" }),
+    401,
+  );
+  assert.deepEqual(mail(), unsent, "A wrong password sends nothing");
+  await signIn(team.body.issued.password);
+  await member.getByText("Confirm your email to continue.").waitFor();
+  if (process.env.CONFIRM_SHOT)
+    await member.screenshot({ path: process.env.CONFIRM_SHOT + "-1.png" });
+  assert.equal(mail().email, "ravi@example.test");
+  assert(!mail().redirect?.includes("?reset="));
+  const nobody = await member.request.get(base + "/api/session");
+  assert.equal(await nobody.json(), null, "No session before confirmation");
+  assert.equal(
+    (await (await owner.request.get(base + "/api/session")).json()).unconfirmed
+      .length,
+    1,
+  );
+  await member.goto(base + "/#verify-email=" + "b".repeat(64));
+  await member.getByText(/expired or was already used/).waitFor();
+  await member.goto(base + "/#verify-email=" + "a".repeat(64));
+  await member.getByText(/Email confirmed for/).waitFor();
+  assert.equal(member.url(), base + "/#Login");
+  if (process.env.CONFIRM_SHOT)
+    await member.screenshot({ path: process.env.CONFIRM_SHOT + "-2.png" });
+  await signIn(team.body.issued.password);
+  await member.locator(".workspace").waitFor();
+  await member.locator("[data-tour=profile]").click();
+  const panel = member.locator("#profile-panel");
+  for (const text of ["Ravi", "ravi@example.test", "Team member", "Owner Firm"])
+    await panel.getByText(text, { exact: true }).waitFor();
+  if (process.env.CONFIRM_SHOT)
+    await member.screenshot({ path: process.env.CONFIRM_SHOT + "-3.png" });
   assert.equal(
     await enter(visitor, {
-      loginId: "ravi@example.test",
+      ...asMember,
       password: team.body.issued.password,
-      expectedAccount: "Client",
     }),
     200,
+    "Confirmed once, then the password is enough",
   );
   assert.equal(
     (await invite("Copy", email)).status,
@@ -392,16 +436,40 @@ try {
   assert.equal(sita.status, 200);
   const sitaRow = sita.body.grant.db.rows.find((r) => r.name === "Sita");
   const lead = await (await browser.newContext()).newPage();
-  assert.equal(
-    await enter(lead, {
-      loginId: "sita@example.test",
-      password: sita.body.issued.password,
-    }),
-    200,
-  );
+  const asSita = {
+    loginId: "sita@example.test",
+    password: sita.body.issued.password,
+  };
+  const held = await call(lead, asSita);
+  assert.equal(held.status, 403, "Team leads confirm their email too");
+  assert.deepEqual(JSON.parse(held.body), {
+    confirm: "sita@example.test",
+    sent: "sent",
+  });
+  const proof = { action: "verifyEmail", tokenHash: "a".repeat(64) };
+  assert.equal((await call(lead, proof)).status, 200);
+  assert.equal(await enter(lead, asSita), 200);
   assert.equal(await put(lead, { member: ravi.id }), 200, "Team leads can");
   assert.equal(await put(lead, { member: sitaRow.id }), 403, "Use Settings");
   assert.equal(await asRavi("Another password 1"), 200);
+  // A changed address must be confirmed again, and ends the open session.
+  const moved = (await rows(owner)).find((r) => r.name === "Ravi");
+  assert.equal(
+    (await change({ rows: [{ ...moved, Email: "ravi2@example.test" }] }))
+      .status,
+    200,
+  );
+  assert.equal(
+    await (await visitor.request.get(base + "/api/session")).json(),
+    null,
+  );
+  assert.equal(
+    await enter(visitor, {
+      loginId: "ravi2@example.test",
+      password: "Another password 1",
+    }),
+    403,
+  );
   // The administrator is one mailbox. The original ID and password are dead.
   const adminPage = await (await browser.newContext()).newPage();
   adminPage.setDefaultTimeout(9000);

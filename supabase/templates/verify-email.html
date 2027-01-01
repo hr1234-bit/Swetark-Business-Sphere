@@ -10,10 +10,10 @@
   <p style="font-size:14px;color:#555">Your client reference is {{ slice .RedirectTo (len (printf "%s/?reset=" .SiteURL)) }}. If you didn't request this, ignore this email and your password stays the same. Please don't forward this link.</p>
   {{ else }}
   <h1 style="font-size:25px;margin:32px 0 12px">Verify your email address</h1>
-  <p>Open this one-time link to confirm your email and create your BusinessSphere account.</p>
+  <p>Open this one-time link to confirm your email and continue to BusinessSphere.</p>
   <p style="margin:28px 0">
     <a href="{{ .SiteURL }}/#verify-email={{ .TokenHash }}" style="display:inline-block;background:#121212;color:white;border-radius:6px;text-decoration:none;font-weight:700;padding:12px 20px">Verify email address</a>
   </p>
-  <p style="font-size:14px;color:#555">If you didn't request an account, ignore this email. Please don't forward this link.</p>
+  <p style="font-size:14px;color:#555">If you weren't expecting this, ignore this email. Please don't forward this link.</p>
   {{ end }}
 </div>

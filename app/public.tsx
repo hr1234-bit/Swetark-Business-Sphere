@@ -1,4 +1,3 @@
-import { TourButton } from "./tour";
 import { Explore, type usePlanning } from "./home";
 import { Header, companyPages } from "./header";
 import { briefFor } from "./briefs";
@@ -183,7 +182,6 @@ export default function Public({
                   )}
                 </div>
                 <div className="row">
-                  <TourButton />
                   <button
                     type="button"
                     onClick={() => {

@@ -56,6 +56,8 @@ export function IssueAccess({
           <small>
             Save these now and share them privately. The password is displayed
             only here.
+            {issued.email &&
+              " At the first sign-in, we email them a link to confirm their address."}
           </small>
         </div>
       )}
