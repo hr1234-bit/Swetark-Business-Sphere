@@ -4,6 +4,7 @@ import { Priorities, queueId } from "./priorities";
 import { useState, useEffect, useMemo } from "react";
 import { Tour, tourPage, useFirstTour, type TourName } from "./tour";
 import { ProfileMenu } from "./profile";
+import { SignOut } from "./sign-out";
 import {
   LayoutDashboard,
   Building2,
@@ -82,7 +83,7 @@ export default function Application({
 }) {
   const planning = usePlanning();
   const access = useSession();
-  const { session, signOut } = access;
+  const { session } = access;
   const [catalogue, setCatalogue] = useState<DB>(() => ({
       org: "",
       rows: seed().rows.filter((r) =>
@@ -449,10 +450,9 @@ export default function Application({
                   )}
                 </a>
                 <ProfileMenu />
-                <button className="signOut" onClick={signOut}>
+                <SignOut className="signOut">
                   <LogOut size={16} />
-                  Sign out
-                </button>
+                </SignOut>
               </div>
             </header>
             <main key={page + id + session?.loginId + activeOrg}>

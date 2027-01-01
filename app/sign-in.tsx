@@ -6,6 +6,7 @@ import { briefFor } from "./briefs";
 import { emailError, emailPattern } from "./email";
 import { ConfirmEmail, recoveryRequest } from "./session";
 import ResetByEmail from "./reset";
+import { SignOut } from "./sign-out";
 import team from "../public/swetark-team.png";
 import s from "./sign-in.module.css";
 
@@ -15,7 +16,6 @@ export default function SignIn() {
       mode,
       session,
       authenticate,
-      signOut,
       verifiedEmail,
       linkError,
       resetProof,
@@ -132,7 +132,7 @@ export default function SignIn() {
                 Open dashboard
               </Link>
             )}
-            <button onClick={signOut}>Sign out</button>
+            <SignOut />
           </div>
         </>
       ) : creating &&

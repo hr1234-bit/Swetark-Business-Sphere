@@ -1,3 +1,4 @@
+import { SignOut } from "./sign-out";
 import { Explore, type usePlanning } from "./home";
 import { Header, companyPages } from "./header";
 import { briefFor } from "./briefs";
@@ -78,7 +79,7 @@ export default function Public({
     page,
     list,
     id: briefId,
-    access: { mode, session, signOut, recovery },
+    access: { mode, session, recovery },
   } = useStore();
   const destination = session?.registration?.returnId || briefId;
   const brief = briefFor(destination);
@@ -182,22 +183,7 @@ export default function Public({
                   )}
                 </div>
                 <div className="row">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (
-                        !document.querySelector(
-                          "[data-registration-dirty=true]",
-                        ) ||
-                        window.confirm(
-                          "Sign out and discard unsaved changes on this step?",
-                        )
-                      )
-                        void signOut();
-                    }}
-                  >
-                    Sign out
-                  </button>
+                  <SignOut />
                 </div>
               </div>
               <p>

@@ -51,6 +51,7 @@ export async function verifyOrganisation({
   };
   const logout = async (p) => {
     await btn(p, "Sign out");
+    await btn(p, "Yes, sign out");
     await p.locator('[name="loginId"]').waitFor();
   };
   const main = async (p) => await p.locator("main").innerText();

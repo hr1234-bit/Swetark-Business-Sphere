@@ -89,6 +89,11 @@ try {
     p.getByText(t, { exact: true }).filter({ visible: true }).first().waitFor();
   const btn = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
+  const signOut = async () => {
+    await btn("Sign out");
+    await btn("Yes, sign out");
+    await p.locator("dialog[open]").waitFor({ state: "detached" });
+  };
   const fill = async (data) => {
     for (const [key, value] of Object.entries(data)) {
       const el = p.locator('[name="' + key + '"]').first();
@@ -115,7 +120,7 @@ try {
   async function login(account) {
     await go("Login");
     if (await p.getByRole("button", { name: "Sign out" }).count())
-      await btn("Sign out");
+      await signOut();
     await password.waitFor();
     await authenticate(account);
     await see(
@@ -273,7 +278,7 @@ try {
     await p.locator('select[name="name"]').inputValue(),
     "Seasonal capacity",
   );
-  await btn("Sign out");
+  await signOut();
   await loginId.waitFor();
   await go("Login");
   await see("Client ID");
@@ -306,12 +311,35 @@ try {
   // The same form opens the administration workspace.
   await authenticate("Admin");
   await see("Operations overview");
-  await btn("Sign out");
+  // A mistaken click on Sign out changes nothing until it is confirmed.
+  const question = p.locator('dialog[aria-labelledby="sign-out-title"]');
+  for (const leave of [
+    () => btn("Stay signed in"),
+    () => p.keyboard.press("Escape"),
+    () => p.keyboard.press("Enter"),
+    () => p.mouse.click(4, 4),
+  ]) {
+    await btn("Sign out");
+    await question.waitFor();
+    if (process.env.SIGN_OUT_SHOT)
+      await p.screenshot({ path: process.env.SIGN_OUT_SHOT });
+    await leave();
+    await question.waitFor({ state: "detached" });
+    assert.equal(
+      await p.evaluate(() => document.activeElement?.textContent.trim()),
+      "Sign out",
+    );
+    assert(
+      await (await p.request.get(new URL("/api/session", base).href)).json(),
+    );
+    await see("Operations overview");
+  }
+  await signOut();
   await go("Login");
   await loginId.waitFor();
   await authenticate("Client");
   await see("Business overview");
-  await btn("Sign out");
+  await signOut();
   await loginId.waitFor();
   await go("Register");
   const testPW = generateAccounts().passwords.Client;
@@ -456,7 +484,7 @@ try {
   await go("Explore");
   await p.locator("header a[href='#Dashboard']:visible").click();
   await see("Business overview");
-  await btn("Sign out");
+  await signOut();
   await password.waitFor();
   await go("Audit log");
   await see("Welcome back");
@@ -633,7 +661,7 @@ try {
     .filter({ hasText: "New finding" })
     .first()
     .waitFor();
-  await btn("Sign out");
+  await signOut();
   await loginId.waitFor();
   await go("Login/accounts");
   await btn("Create new account");
@@ -748,7 +776,7 @@ try {
     });
     await p.getByRole("checkbox", { name: /I accept the terms/ }).check();
   }
-  await btn("Sign out");
+  await signOut();
   await see("Welcome back");
   await btn("Create new account");
   await see("Create your account");
@@ -806,7 +834,7 @@ try {
   assert.equal(await p.getByText("Fictional Labs").count(), 0);
   await go("Audit log");
   await see("Account access");
-  await btn("Sign out");
+  await signOut();
   await loginId.fill(issued);
   await password.fill(passwords.Client);
   await btn("Sign in");
@@ -818,7 +846,7 @@ try {
   await see("New Orbit");
   await go("Settings");
   await see(issued);
-  await btn("Sign out");
+  await signOut();
   await loginId.fill(labId);
   await password.fill(labPassword);
   await btn("Sign in");
@@ -833,7 +861,7 @@ try {
   await go("Settings");
   await btn("Reset workspace data");
   await see("Operations overview");
-  await btn("Sign out");
+  await signOut();
   await see("Welcome back");
   await go("Login");
   await p.reload();

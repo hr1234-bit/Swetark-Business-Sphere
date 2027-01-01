@@ -79,6 +79,7 @@ Client notifications show up to 100 recent activity entries from other accounts 
 
 ### Accounts
 
+- Every **Sign out** button asks for confirmation first (`app/sign-out.tsx`).
 - A guided tour opens once for each new arrival: visitors on the home page, new clients during registration, clients on their dashboard and the administrator. Signed-in people repeat it with **Take the tour** in the profile menu at the top right, which also shows their name, role, organisation and email. Steps live in `app/tour.tsx`; `npm run test:tour` walks every step on desktop and phone sizes.
 - Customers sign in with their email. The Client ID is only a reference. Registration signs in the new owner, displays the Client ID and asks for the organisation profile. Returning owners open their dashboard. A newly created ID starts a separate workspace.
 - To join an existing organisation, an owner or team lead adds an active person under Team, then chooses **Issue login**. Each member signs in with the email saved in Team, and an email can belong to only one login. On the hosted server the first correct sign-in emails a confirmation link instead of opening the workspace; team leads and members get in only after opening it. Changing the saved email asks for confirmation again. The owner and team leads can set a new password for any other member from the same page; it ends that member's sessions. Owners and team leads can manage Team and Profile. Other members cannot. Share the displayed password privately and change it in Settings. Suspended team members lose access.
