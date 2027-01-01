@@ -368,6 +368,11 @@ try {
     await panel.getByText(text, { exact: true }).waitFor();
   if (process.env.CONFIRM_SHOT)
     await member.screenshot({ path: process.env.CONFIRM_SHOT + "-3.png" });
+  await member.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await member.locator("[data-tour=profile]").click();
+  await member.evaluate(() => (location.hash = "Requirements"));
+  await panel.waitFor({ state: "detached" });
   assert.equal(
     await enter(visitor, {
       ...asMember,

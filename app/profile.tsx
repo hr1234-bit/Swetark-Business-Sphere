@@ -25,8 +25,20 @@ export function ProfileMenu() {
     function outside(event: PointerEvent) {
       if (!box.current?.contains(event.target as Node)) setOpen(false);
     }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
+    }
+    const close = () => setOpen(false);
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    window.addEventListener("hashchange", close);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+      window.removeEventListener("hashchange", close);
+    };
   }, [open]);
   if (!session) return null;
   const { name, role, company, email } = session.profile;
@@ -37,12 +49,6 @@ export function ProfileMenu() {
       onBlur={(e) => {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
           setOpen(false);
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape" || !open) return;
-        e.stopPropagation();
-        setOpen(false);
-        trigger.current?.focus();
       }}
     >
       <button
